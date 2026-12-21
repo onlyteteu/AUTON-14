@@ -27,6 +27,15 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(self.client.get("/api/state", headers=headers).json()["goals"]), 1)
         self.assertEqual(self.client.post("/api/goals", headers={**headers, "Origin": "https://evil.example"}, json={"title": "Invasão"}).status_code, 403)
 
+    def test_console_has_clear_navigation_and_private_session_status(self):
+        page = self.client.get("/").text
+        for label in ('data-tab="overview"', 'data-tab="chat"', 'data-tab="approvals"',
+                      'data-tab="training"', 'data-tab="history"', 'id="approval_queue"',
+                      'Revisão de risco', 'Uso do plano ChatGPT', 'A autorização fica cifrada'):
+            self.assertIn(label, page)
+        self.assertNotIn("Sessão apenas em memória", page)
+        self.assertEqual(self.client.get("/api/agent/status").status_code, 401)
+
     def test_exercise_api_and_history(self):
         headers = {"x-auton-token": self.token}
         self.assertEqual(len(self.client.get("/api/exercises", headers=headers).json()), 4)

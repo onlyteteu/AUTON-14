@@ -14,7 +14,7 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 
-from . import storage
+from . import secure_store, storage
 
 AUTH_URL = "https://auth.openai.com/api/accounts/authorize"
 TOKEN_URL = "https://auth.openai.com/api/accounts/oauth/token"
@@ -37,13 +37,121 @@ class Pending:
 @dataclass
 class Session:
     access_token: str
+    refresh_token: str
+    id_token: str
     client_id: str
+    subject: str
     expires_at: float
+    refresh_expires_at: float
+    earliest_refresh_at: float
     models: list[dict] = field(default_factory=list)
+    persisted: bool = True
 
 
 _pending: Pending | None = None
 _session: Session | None = None
+_issue: str | None = None
+_retry_after = 0.0
+
+
+def _record(session):
+    return {"version": 1, "access_token": session.access_token,
+            "refresh_token": session.refresh_token, "id_token": session.id_token,
+            "client_id": session.client_id, "subject": session.subject,
+            "expires_at": session.expires_at,
+            "refresh_expires_at": session.refresh_expires_at,
+            "earliest_refresh_at": session.earliest_refresh_at}
+
+
+def restore():
+    """Restaura apenas credenciais DPAPI do usuário Windows atual, sem rede."""
+    global _session, _issue, _retry_after
+    with LOCK:
+        _session = None
+        _issue = None
+        _retry_after = 0
+        try:
+            data = secure_store.load()
+            if data is None:
+                return
+            required = ("access_token", "refresh_token", "id_token", "client_id", "subject",
+                        "expires_at", "refresh_expires_at", "earliest_refresh_at")
+            if any(not data.get(key) for key in required[:5]):
+                raise ValueError("Credencial incompleta")
+            if _project_file("siwc_client_id").read_text(encoding="ascii").strip() != data["client_id"]:
+                raise ValueError("Cliente divergente")
+            if _project_file("siwc_subject").read_text(encoding="utf-8").strip() != data["subject"]:
+                raise ValueError("Conta divergente")
+            if float(data["refresh_expires_at"]) <= time.time():
+                _issue = "Sessão expirada; conecte novamente."
+                return
+            _session = Session(*(data[key] for key in required))
+        except Exception:
+            _issue = "Sessão protegida indisponível; conecte novamente."
+
+
+def _refresh(http=httpx):
+    global _session, _issue, _retry_after
+    with LOCK:
+        session = _session
+        now = time.time()
+        if not session:
+            return False
+        if session.expires_at > now + 60:
+            return True
+        if session.refresh_expires_at <= now:
+            _issue = "Sessão expirada; conecte novamente."
+            return False
+        if now < max(_retry_after, session.earliest_refresh_at):
+            return False
+        try:
+            response = http.post(TOKEN_URL, data={"grant_type": "refresh_token",
+                                                "client_id": session.client_id,
+                                                "refresh_token": session.refresh_token,
+                                                "resource": RESOURCE}, timeout=15)
+            response.raise_for_status()
+            data = response.json()
+            if not data.get("access_token") or not data.get("refresh_token") or data.get("token_type", "").lower() != "bearer":
+                raise ValueError("Resposta de renovação incompleta")
+            expires = now + int(data.get("expires_in", 0))
+            if expires <= now + 60:
+                raise ValueError("Validade insuficiente")
+            refreshed = Session(data["access_token"], data["refresh_token"],
+                                data.get("id_token", session.id_token), session.client_id,
+                                session.subject, expires,
+                                now + int(data["refresh_token_expires_in"]) if data.get("refresh_token_expires_in") else session.refresh_expires_at,
+                                float(data.get("earliest_refresh_at") or 0), session.models)
+            try:
+                secure_store.save(_record(refreshed))
+            except Exception:
+                refreshed.persisted = False
+                _session = refreshed
+                _issue = "Sessão renovada, mas não pôde ser salva; reconecte se reiniciar."
+                return True
+            _session = refreshed
+            _issue = None
+            _retry_after = 0
+            return True
+        except Exception as exc:
+            response = getattr(exc, "response", None)
+            code = None
+            if response is not None:
+                try:
+                    body = response.json()
+                    code = body.get("error")
+                    if isinstance(code, dict):
+                        code = code.get("code")
+                except Exception:
+                    pass
+            if code in {"invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired",
+                        "refresh_token_invalidated", "refresh_token_reused"}:
+                _session = None
+                secure_store.delete()
+                _issue = "Autorização expirada ou revogada; conecte novamente."
+            else:
+                _issue = "Renovação temporariamente indisponível; nova tentativa em breve."
+                _retry_after = now + 60
+            return False
 
 
 def _project_file(name):
@@ -106,8 +214,8 @@ def _validate_id_token(id_token, client_id, nonce, http):
 
 
 def finish(state, code=None, client_id=None, error=None, http=httpx):
-    """Callback OAuth: falha fechada; tokens ficam somente na memória do processo."""
-    global _pending, _session
+    """Callback OAuth: só ativa sessão após gravar refresh protegido por DPAPI."""
+    global _pending, _session, _issue
     with LOCK:
         pending = _pending
         if not pending or time.time() - pending.created > 300 or not hmac.compare_digest(state or "", pending.state):
@@ -125,39 +233,69 @@ def finish(state, code=None, client_id=None, error=None, http=httpx):
                                           "redirect_uri": CALLBACK, "resource": RESOURCE}, timeout=15)
     response.raise_for_status()
     data = response.json()
-    if not {"chatgpt.tokens.use.direct", "resource.invoke"}.issubset(set(data.get("scope", "").split())):
+    if not {"chatgpt.tokens.use.direct", "resource.invoke", "offline_access"}.issubset(set(data.get("scope", "").split())):
         raise ValueError("Permissão para uso do plano não concedida")
     claims = _validate_id_token(data["id_token"], issued, pending.nonce, http)
     subject_file = _project_file("siwc_subject")
     if pending.client_id != "dynamic_agent_client" and subject_file.exists() and subject_file.read_text(encoding="utf-8") != claims["sub"]:
         raise ValueError("Conta retornada difere da registrada")
-    if not data.get("access_token") or data.get("token_type", "").lower() != "bearer":
+    if not data.get("access_token") or not data.get("refresh_token") or data.get("token_type", "").lower() != "bearer":
         raise ValueError("Resposta OAuth incompleta")
     expires = time.time() + min(int(data.get("expires_in", 0)), 3600)
     if expires <= time.time() + 60:
         raise ValueError("Token com validade insuficiente")
+    now = time.time()
+    session = Session(data["access_token"], data["refresh_token"], data["id_token"],
+                      issued, claims["sub"], expires,
+                      now + int(data.get("refresh_token_expires_in", 30 * 24 * 3600)),
+                      float(data.get("earliest_refresh_at") or 0))
+    if session.refresh_expires_at <= now:
+        raise ValueError("Refresh token expirado")
+    secure_store.save(_record(session))
     subject_file.write_text(claims["sub"], encoding="utf-8")
     _project_file("siwc_client_id").write_text(issued, encoding="ascii")
     with LOCK:
-        _session = Session(data["access_token"], issued, expires)
+        _session = session
+        _issue = None
 
 
-def status():
+def status(http=httpx):
+    _refresh(http)
     with LOCK:
         ready = bool(_session and _session.expires_at > time.time() + 60)
         return {"chatgpt": "connected" if ready else "disconnected",
                 "live_available": ready, "authentication_started": bool(_pending),
-                "credentials_persisted": False}
+                "credentials_persisted": bool(_session and _session.persisted and secure_store.exists()),
+                "session_issue": _issue}
 
 
-def disconnect():
-    global _session, _pending
+def disconnect(http=httpx):
+    global _session, _pending, _issue
     with LOCK:
+        session = _session
         _session = None
         _pending = None
+        _issue = None
+        secure_store.delete()
+    revoked = False
+    if session:
+        try:
+            discovery = http.get(DISCOVERY_URL, timeout=10)
+            discovery.raise_for_status()
+            endpoint = discovery.json().get("revocation_endpoint", "")
+            if endpoint.startswith("https://auth.openai.com/"):
+                result = http.post(endpoint, data={"token": session.refresh_token,
+                                                   "token_type_hint": "refresh_token",
+                                                   "client_id": session.client_id}, timeout=10)
+                result.raise_for_status()
+                revoked = True
+        except Exception:
+            pass
+    return {"ok": True, "remote_revocation": revoked}
 
 
 def models(http=httpx):
+    _refresh(http)
     with LOCK:
         session = _session
     if not session or session.expires_at <= time.time() + 60:
@@ -180,6 +318,7 @@ def model_allowed(model):
 
 
 def infer(prompt, model, http=httpx):
+    _refresh(http)
     with LOCK:
         session = _session
     if not session or session.expires_at <= time.time() + 60:

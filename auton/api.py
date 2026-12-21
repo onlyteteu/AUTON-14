@@ -27,6 +27,7 @@ async def worker():
 @asynccontextmanager
 async def lifespan(app):
     storage.init()
+    siwc.restore()
     agent.recover()
     task = asyncio.create_task(worker())
     yield
@@ -189,8 +190,7 @@ def siwc_models():
 
 @app.post("/api/siwc/disconnect")
 def siwc_disconnect():
-    siwc.disconnect()
-    return {"ok": True, "remote_revocation": False}
+    return siwc.disconnect()
 
 
 @app.post("/api/agent/conversations")
