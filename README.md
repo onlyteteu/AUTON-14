@@ -43,6 +43,18 @@ Na seção **Treinamento operacional**, execute quatro casos simulados: aprovaç
 
 O fluxo de objetivo cria uma oportunidade fictícia, um projeto e uma entrega interna. A revisão humana permite registrar feedback e gera memória e skill **candidata** quando aprovada. Não há entrega externa.
 
+## Linha de produção de demandas
+
+Na central, adicione demandas **fictícias** ou **informadas por você**, com descrição e origem declarada. **Processar demandas disponíveis** cria uma execução persistente:
+
+1. Coletor econômico organiza as demandas inseridas.
+2. Curador avalia cada uma por completude e origem declarada, registra pontuação e escolhe uma.
+3. Planejador produz um guia interno com passos, critérios de revisão e lacunas.
+4. Construtor recebe esse guia e cria uma amostra textual interna baseada nos passos.
+5. Avaliador verifica campos mínimos; a central pede sua revisão e guarda feedback.
+
+Cada passagem mostra papel, classe de modelo solicitada, provedor realmente usado, entrada curta, saída e justificativa. **Nesta versão todos esses papéis usam um baseline determinístico.** A classe “capable” no curador registra o modelo desejado, não um modelo já conectado. A seleção mede completude do relato, não demanda real nem potencial de renda. Nenhuma busca pública, envio, código gerado ou transação acontece nesse fluxo.
+
 ## Dados e backup
 
 `GET /api/export` devolve JSON das tabelas com o token no cabeçalho `x-auton-token`. O botão **Criar backup** faz uma cópia consistente do SQLite em `.auton/backups/` e verifica sua integridade. Projetos, entregas e versões de skills estão no banco; o token fica fora da cópia. Não versione `.auton/` nem dados pessoais.
@@ -68,5 +80,6 @@ O primeiro comando recusa substituir arquivos existentes e verifica a cópia. A 
 - O worker funciona enquanto o processo da aplicação está aberto; serviço automático do Windows ainda não foi configurado.
 - A inferência lenta ocorre fora da transação de escrita; cancelamento descarta o resultado tardio. Há apenas um worker e ainda falta controle de concorrência para várias instâncias.
 - A aplicação não chama ChatGPT/Codex. Uma integração futura precisa usar um mecanismo oficialmente suportado e autorizado; [ChatGPT e API têm faturamento separado](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform). Nenhuma credencial ou gasto foi ativado.
+- A linha de produção ainda não tem modelo forte conectado nem construtor de software isolado. O guia e a amostra são documentos internos; a qualidade comercial exige pesquisa e validação posteriores.
 
 Veja [arquitetura](docs/architecture.md), [segurança](docs/security.md), [roteiro](docs/roadmap.md) e [diário](docs/progress.md).

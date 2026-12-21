@@ -10,4 +10,5 @@
 7. Criar serviço de inicialização local e backup automatizado com testes de restauração.
 8. Validar qualidade e latência de briefings do modelo local com casos pequenos; avaliar alternativa mais rápida antes de habilitar por padrão. A chamada já ocorre fora da transação de escrita, mas não há interrupção física da inferência em curso.
 10. Adicionar lease por objetivo para múltiplos workers, medição de qualidade por tipo de tarefa e limites de tempo rígidos por tarefa antes de ativar provedores externos.
+11. Conectar um modelo capaz ao curador/planejador por gateway autorizado, validar cada demanda com fontes e testar a qualidade do guia contra o baseline. Conectar um executor mais econômico somente após sandbox de sistema e testes de artefatos. Manter provedor, custo e revisão visíveis.
 9. Criar avaliação mais forte de skills com dados independentes, revisão humana de cada versão e rollback; hoje só existe ensaio textual simulado.

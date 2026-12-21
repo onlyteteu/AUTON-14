@@ -55,6 +55,7 @@ def init():
         INSERT OR IGNORE INTO schema_version VALUES(3);
         INSERT OR IGNORE INTO schema_version VALUES(4);
         INSERT OR IGNORE INTO schema_version VALUES(5);
+        INSERT OR IGNORE INTO schema_version VALUES(6);
         CREATE TABLE IF NOT EXISTS goals(
           id INTEGER PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
           phase TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -132,6 +133,33 @@ def init():
           local_token_budget INTEGER NOT NULL, context_summary TEXT NOT NULL,
           selected_role TEXT NOT NULL DEFAULT 'executor'
         );
+        CREATE TABLE IF NOT EXISTS demands(
+          id INTEGER PRIMARY KEY, title TEXT NOT NULL, details TEXT NOT NULL,
+          source_kind TEXT NOT NULL, source_label TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'available', created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS production_runs(
+          id INTEGER PRIMARY KEY, status TEXT NOT NULL, phase TEXT NOT NULL,
+          selected_demand_id INTEGER REFERENCES demands(id),
+          guide TEXT, artifact TEXT, evaluation TEXT,
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS production_items(
+          run_id INTEGER NOT NULL REFERENCES production_runs(id),
+          demand_id INTEGER NOT NULL REFERENCES demands(id),
+          score REAL, rationale TEXT,
+          PRIMARY KEY(run_id,demand_id)
+        );
+        CREATE TABLE IF NOT EXISTS role_handoffs(
+          id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL REFERENCES production_runs(id),
+          role TEXT NOT NULL, requested_class TEXT NOT NULL,
+          actual_provider TEXT NOT NULL, input_summary TEXT NOT NULL,
+          output TEXT NOT NULL, rationale TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS production_decisions(
+          id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL UNIQUE REFERENCES production_runs(id),
+          approved INTEGER NOT NULL, feedback TEXT NOT NULL, decided_at TEXT NOT NULL
+        );
         INSERT OR IGNORE INTO goal_policies(goal_id,task_type,complexity,risk,local_token_budget,context_summary)
           SELECT id,'hypothesis_brief','low','low',64,substr(title,1,200) FROM goals;
         INSERT OR IGNORE INTO skill_versions(skill_id,version,source_goal_id,preconditions,acceptance,procedure,created_at)
@@ -161,5 +189,5 @@ def event(db, goal_id, kind, detail):
 
 def export_json():
     with connect() as db:
-        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "goal_policies")
+        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "goal_policies", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions")
         return {name: rows(db, f"SELECT * FROM {name}") for name in names}

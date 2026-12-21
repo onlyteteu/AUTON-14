@@ -9,13 +9,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import backup, engine, exercises, skills, storage
+from . import backup, engine, exercises, production, skills, storage
 
 
 async def worker():
     while True:
         try:
             await asyncio.to_thread(engine.tick)
+            await asyncio.to_thread(production.tick)
         except Exception:
             pass  # A etapa permanece no banco e pode ser retomada.
         await asyncio.sleep(1)
@@ -80,6 +81,18 @@ class RehearsalInput(BaseModel):
     case_title: str = Field(min_length=3, max_length=200)
 
 
+class DemandInput(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    details: str = Field(min_length=10, max_length=2000)
+    source_kind: Literal["simulated", "owner_supplied"] = "simulated"
+    source_label: str = Field(default="Exercício interno", min_length=3, max_length=200)
+
+
+class ProductionReviewInput(BaseModel):
+    approved: bool
+    feedback: str = Field(default="", max_length=2000)
+
+
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).parent.parent / "console" / "index.html")
@@ -88,8 +101,33 @@ def index():
 @app.get("/api/state")
 def state():
     with storage.connect() as db:
-        return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY {'goal_id' if name == 'goal_policies' else 'id'} DESC LIMIT 100") for name in
-                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs")}
+        return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY {'goal_id' if name == 'goal_policies' else 'run_id' if name == 'production_items' else 'id'} DESC LIMIT 100") for name in
+                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions")}
+
+
+@app.post("/api/demands")
+def add_demand(data: DemandInput):
+    try:
+        return {"id": production.add_demand(data.title, data.details, data.source_kind, data.source_label)}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/production")
+def start_production():
+    try:
+        return {"id": production.start()}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/production/{run_id}/review")
+def review_production(run_id: int, data: ProductionReviewInput):
+    try:
+        production.review(run_id, data.approved, data.feedback)
+        return {"ok": True}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @app.post("/api/skills/{skill_id}/rehearse")

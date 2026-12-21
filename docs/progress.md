@@ -45,3 +45,11 @@
 - Após reinício, smoke HTTP confirmou página 200, papel `avaliador` migrado para objetivo de revisão estruturada e política visível no HTML.
 - Última revisão de caminhos bloqueou também redirecionamento por links de banco, token e pasta de backups; testes finais abaixo.
 - Execução final após essa revisão: 17 testes passaram em 0,821 s (`.venv\\Scripts\\python -m unittest discover -s tests -q`).
+
+## 21/12/2026 — linha de produção interna
+
+- Criado inbox de demandas com origem declarada e execução persistente de coletor, curador, planejador, construtor e avaliador. Pontuação por completude é explicitamente baseline, não evidência de mercado.
+- Passagens registram classe solicitada e provedor real. Guia e amostra internos ficam disponíveis para revisão; o construtor usa os passos do guia recebido.
+- Nenhum modelo forte está conectado. Não houve pesquisa pública, contato externo ou execução de código gerado.
+- `python -m unittest discover -s tests -q`: 19 testes passaram em 1,044 s.
+- Smoke HTTP real em `127.0.0.1:8765`: duas demandas fictícias inseridas; execução #1 chegou a `waiting_review`, selecionou a demanda #2, gravou guia e amostra e registrou cinco passagens de papel. A revisão ficou pendente para Matheus. Nenhum modelo externo foi chamado.
