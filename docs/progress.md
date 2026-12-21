@@ -33,3 +33,15 @@
 - Backup consistente do SQLite com verificação de integridade, API e botão no painel. Restauração em arquivo novo testada; troca do banco ativo permanece manual, com servidor parado.
 - `python -m unittest discover -s tests -v`: 11 testes passaram. A primeira tentativa falhou por conexão SQLite mantida aberta pelo próprio teste no Windows; corrigida antes da execução final.
 - API real após migração: `GET /` 200; skill antiga recebeu versão inicial, ensaio em segundo caso passou e ficou registrado; `POST /api/backup` gerou arquivo verificado em `.auton/backups/`. O painel contém controles de ensaio e backup.
+
+## 21/12/2026 — revisão de segurança e roteamento
+
+- Revisadas rotas da API e operações de arquivo/processo. Removida configuração de dados fora do projeto; restauração restrita a `.auton`; middleware verifica endereço real do cliente além do Host. `.auton` e `.venv` continuam ignorados pelo Git.
+- Cada objetivo guarda tipo, papel lógico escolhido, complexidade, risco, limite local de tokens e resumo curto de contexto. O roteador não usa mais o tamanho do título como dificuldade. Papéis lógicos aparecem nos eventos, sem processos agentes adicionais.
+- Modelo é chamado fora da transação SQLite. Cancelamento durante a chamada descarta o resultado. Risco alto para antes da produção; qualidade estruturada e tarefas simples evitam LLM. Timeout exibe contagens de tokens como desconhecidas.
+- `python -m unittest discover -s tests -q`: 17 testes passaram antes da última verificação de caminhos; execução final registrada abaixo. Cobrem bloqueio de cliente remoto, API sem token, caminhos privados, restauração fora do projeto, política explícita, risco alto, cancelamento durante inferência, contagem desconhecida após timeout e fluxo simulado.
+- Smoke HTTP real em `127.0.0.1:8765`: API sem token retornou 401; objetivo curto classificado explicitamente como revisão estruturada difícil usou procedimento determinístico; objetivo de risco alto parou em `waiting_approval` sem chamada ao modelo. A primeira leitura ocorreu antes de o worker concluir o segundo objetivo; a verificação posterior confirmou a parada.
+- `git check-ignore` confirmou `.auton/auton.db`, `.auton/token` e `.venv/Scripts/python.exe` fora do versionamento.
+- Após reinício, smoke HTTP confirmou página 200, papel `avaliador` migrado para objetivo de revisão estruturada e política visível no HTML.
+- Última revisão de caminhos bloqueou também redirecionamento por links de banco, token e pasta de backups; testes finais abaixo.
+- Execução final após essa revisão: 17 testes passaram em 0,821 s (`.venv\\Scripts\\python -m unittest discover -s tests -q`).

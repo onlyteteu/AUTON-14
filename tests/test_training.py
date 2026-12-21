@@ -11,7 +11,7 @@ from auton import exercises, models, storage
 
 class TrainingTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(dir=storage.ROOT)
         storage.DATA = Path(self.tmp.name)
         storage.init()
 
@@ -36,6 +36,7 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual([a["outcome"] for a in attempts], ["timeout", "fallback"])
         self.assertEqual(attempts[0]["model"], "local-test")
         self.assertEqual(attempts[0]["provider"], "ollama")
+        self.assertFalse(attempts[0]["token_counts_known"])
 
     def test_local_model_requires_explicit_enable(self):
         with patch.dict(os.environ, {"AUTON_OLLAMA_MODEL": "local-test", "AUTON_ENABLE_LOCAL_MODEL": "0"}):
@@ -43,6 +44,7 @@ class TrainingTests(unittest.TestCase):
                 _, attempts = models.draft("x" * 130, difficulty="medium")
         call.assert_not_called()
         self.assertEqual(attempts[0]["provider"], "deterministic")
+        self.assertEqual(models.route("medium", "low", 64, 0, "local", "quality_review")[0], "deterministic")
 
     def test_prompt_and_output_limits(self):
         class FakeResponse:
@@ -59,6 +61,7 @@ class TrainingTests(unittest.TestCase):
         self.assertLess(len(payload["messages"][0]["content"]), 400)
         self.assertEqual(attempts[0]["outcome"], "ok")
         self.assertEqual(attempts[0]["output_tokens"], 50)
+        self.assertTrue(attempts[0]["token_counts_known"])
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ from auton import backup, engine, skills, storage
 
 class SkillBackupTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(dir=storage.ROOT)
         storage.DATA = Path(self.tmp.name)
         storage.init()
 
@@ -19,7 +19,7 @@ class SkillBackupTests(unittest.TestCase):
     def test_candidate_reuse_different_case_and_backup_restore(self):
         title = "Treinar hipótese fictícia de atendimento"
         gid = engine.create_goal(title)
-        for _ in range(7):
+        for _ in range(8):
             engine.tick(gid)
         with storage.connect() as db:
             approval = db.execute("SELECT id FROM approvals WHERE goal_id=?", (gid,)).fetchone()[0]
@@ -48,6 +48,19 @@ class SkillBackupTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM goals").fetchone()[0], 1)
         with self.assertRaises(ValueError):
             backup.restore_to(path, storage.DATA / "auton.db")
+        with self.assertRaises(ValueError):
+            backup.restore_to(path, storage.ROOT.parent / "outside.db")
+        with self.assertRaises(ValueError):
+            backup.restore_to(storage.DATA / "token", storage.DATA / "another.db")
+
+    def test_data_dir_cannot_leave_project(self):
+        old = storage.DATA
+        try:
+            storage.DATA = storage.ROOT.parent
+            with self.assertRaises(ValueError):
+                storage.init()
+        finally:
+            storage.DATA = old
 
 
 if __name__ == "__main__":

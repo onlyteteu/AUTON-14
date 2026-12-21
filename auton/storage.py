@@ -1,5 +1,4 @@
 import json
-import os
 import secrets
 import sqlite3
 from contextlib import contextmanager
@@ -7,7 +6,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = Path(os.environ.get("AUTON_DATA_DIR", ROOT / ".auton"))
+DATA = ROOT / ".auton"
+
+
+def ensure_data_dir():
+    """Impede configuração ou link que redirecione dados para arquivos pessoais."""
+    if not DATA.resolve().is_relative_to(ROOT.resolve()):
+        raise ValueError("Diretório de dados deve ficar dentro do projeto")
+    DATA.mkdir(parents=True, exist_ok=True)
 
 
 def now():
@@ -16,8 +22,11 @@ def now():
 
 @contextmanager
 def connect():
-    DATA.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(DATA / "auton.db", timeout=10)
+    ensure_data_dir()
+    database = DATA / "auton.db"
+    if not database.resolve().is_relative_to(DATA.resolve()):
+        raise ValueError("Banco deve ficar dentro de .auton")
+    db = sqlite3.connect(database, timeout=10)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("PRAGMA journal_mode=WAL")
@@ -32,8 +41,10 @@ def connect():
 
 
 def init():
-    DATA.mkdir(parents=True, exist_ok=True)
+    ensure_data_dir()
     token = DATA / "token"
+    if not token.resolve().is_relative_to(DATA.resolve()):
+        raise ValueError("Token deve ficar dentro de .auton")
     if not token.exists():
         token.write_text(secrets.token_urlsafe(32), encoding="utf-8")
     with connect() as db:
@@ -43,6 +54,7 @@ def init():
         INSERT OR IGNORE INTO schema_version VALUES(2);
         INSERT OR IGNORE INTO schema_version VALUES(3);
         INSERT OR IGNORE INTO schema_version VALUES(4);
+        INSERT OR IGNORE INTO schema_version VALUES(5);
         CREATE TABLE IF NOT EXISTS goals(
           id INTEGER PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
           phase TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -114,12 +126,28 @@ def init():
           case_title TEXT NOT NULL, output TEXT NOT NULL,
           passed INTEGER NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS goal_policies(
+          goal_id INTEGER PRIMARY KEY REFERENCES goals(id),
+          task_type TEXT NOT NULL, complexity TEXT NOT NULL, risk TEXT NOT NULL,
+          local_token_budget INTEGER NOT NULL, context_summary TEXT NOT NULL,
+          selected_role TEXT NOT NULL DEFAULT 'executor'
+        );
+        INSERT OR IGNORE INTO goal_policies(goal_id,task_type,complexity,risk,local_token_budget,context_summary)
+          SELECT id,'hypothesis_brief','low','low',64,substr(title,1,200) FROM goals;
         INSERT OR IGNORE INTO skill_versions(skill_id,version,source_goal_id,preconditions,acceptance,procedure,created_at)
           SELECT s.id,s.version,s.goal_id,
           'Caso fictício; sem dados pessoais ou contato externo',
           'Marcar simulação; indicar incerteza; pedir revisão humana',
           s.procedure,datetime('now') FROM skills s;
         """)
+        columns = {r[1] for r in db.execute("PRAGMA table_info(model_usage)")}
+        if "token_counts_known" not in columns:
+            db.execute("ALTER TABLE model_usage ADD COLUMN token_counts_known INTEGER NOT NULL DEFAULT 1")
+            db.execute("UPDATE model_usage SET token_counts_known=0 WHERE provider='ollama' AND outcome!='ok'")
+        policy_columns = {r[1] for r in db.execute("PRAGMA table_info(goal_policies)")}
+        if "selected_role" not in policy_columns:
+            db.execute("ALTER TABLE goal_policies ADD COLUMN selected_role TEXT NOT NULL DEFAULT 'executor'")
+        db.execute("UPDATE goal_policies SET selected_role='avaliador' WHERE task_type='quality_review' AND selected_role!='avaliador'")
 
 
 def rows(db, sql, args=()):
@@ -133,5 +161,5 @@ def event(db, goal_id, kind, detail):
 
 def export_json():
     with connect() as db:
-        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs")
+        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "goal_policies")
         return {name: rows(db, f"SELECT * FROM {name}") for name in names}

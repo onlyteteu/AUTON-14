@@ -15,10 +15,12 @@ def fallback(title):
             "Próximo passo permitido: revisar este rascunho com Matheus. Nenhuma demanda ou preço foi validado.")
 
 
-def route(difficulty, risk, local_token_budget, local_failures, local_model):
+def route(difficulty, risk, local_token_budget, local_failures, local_model, task_type="hypothesis_brief"):
     """Nenhuma rota externa. Falha local recente evita outra chamada dispendiosa."""
     if risk == "high":
         return "blocked", "Risco alto: aguardar aprovação; inferência bloqueada."
+    if task_type == "quality_review":
+        return "deterministic", "Revisão estruturada: rubrica determinística, sem ganho esperado do LLM."
     if difficulty == "low":
         return "deterministic", "Tarefa simples: procedimento determinístico suficiente."
     if not local_model:
@@ -32,12 +34,13 @@ def route(difficulty, risk, local_token_budget, local_failures, local_model):
 
 def usage(provider, model, inp, out, latency, outcome, rationale):
     return dict(provider=provider, model=model, input_tokens=inp, output_tokens=out,
-                latency_ms=latency, outcome=outcome, rationale=rationale)
+                latency_ms=latency, outcome=outcome, rationale=rationale,
+                token_counts_known=not (provider == "ollama" and outcome != "ok"))
 
 
-def draft(title, difficulty="low", risk="low", local_token_budget=64, local_failures=0):
+def draft(title, difficulty="low", risk="low", local_token_budget=64, local_failures=0, task_type="hypothesis_brief"):
     model = os.environ.get("AUTON_OLLAMA_MODEL", "").strip() if os.environ.get("AUTON_ENABLE_LOCAL_MODEL") == "1" else ""
-    provider, rationale = route(difficulty, risk, local_token_budget, local_failures, model)
+    provider, rationale = route(difficulty, risk, local_token_budget, local_failures, model, task_type)
     if provider == "blocked":
         return None, [usage("policy", "none", 0, 0, 0, "blocked", rationale)]
     if provider == "deterministic":

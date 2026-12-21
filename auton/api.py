@@ -3,6 +3,7 @@ import hmac
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -38,7 +39,8 @@ app = FastAPI(title="Auton 14", lifespan=lifespan, docs_url=None, redoc_url=None
 @app.middleware("http")
 async def guard(request: Request, call_next):
     host = request.url.hostname
-    if host not in ("127.0.0.1", "localhost", "testserver"):
+    client_host = request.client.host if request.client else None
+    if host not in ("127.0.0.1", "localhost", "testserver") or client_host not in ("127.0.0.1", "::1", "testclient"):
         return JSONResponse({"error": "Acesso local apenas"}, status_code=403)
     if request.method not in ("GET", "HEAD"):
         origin = request.headers.get("origin")
@@ -56,6 +58,10 @@ async def guard(request: Request, call_next):
 
 class GoalInput(BaseModel):
     title: str = Field(min_length=3, max_length=400)
+    task_type: Literal["hypothesis_brief", "quality_review"] = "hypothesis_brief"
+    complexity: Literal["low", "medium", "high"] = "low"
+    risk: Literal["low", "medium", "high"] = "low"
+    local_token_budget: int = Field(default=64, ge=0, le=64)
 
 
 class MessageInput(BaseModel):
@@ -82,8 +88,8 @@ def index():
 @app.get("/api/state")
 def state():
     with storage.connect() as db:
-        return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY id DESC LIMIT 100") for name in
-                ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs")}
+        return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY {'goal_id' if name == 'goal_policies' else 'id'} DESC LIMIT 100") for name in
+                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs")}
 
 
 @app.post("/api/skills/{skill_id}/rehearse")
@@ -119,7 +125,7 @@ def evaluate_exercise(case_id: str, data: EvaluationInput):
 @app.post("/api/goals")
 def create_goal(data: GoalInput):
     try:
-        return {"id": engine.create_goal(data.title)}
+        return {"id": engine.create_goal(data.title, data.task_type, data.complexity, data.risk, data.local_token_budget)}
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
 

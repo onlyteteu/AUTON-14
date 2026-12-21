@@ -33,7 +33,7 @@ $env:AUTON_OLLAMA_MODEL = "qwen3:4b-instruct"
 $env:AUTON_ENABLE_LOCAL_MODEL = "1"
 ```
 
-O roteador escolhe procedimento determinístico para tarefas simples. Tarefas acima de 120 caracteres podem fazer **uma** tentativa local de até 64 tokens de saída, com timeout de rede de 100 segundos. Após falha do Ollama, aguarda três execuções determinísticas bem-sucedidas antes de tentar de novo. Não há integração com API paga. O painel registra separadamente a tentativa que falhou e o fallback, com justificativa, tokens informados, latência e custo monetário zero (eletricidade não medida). O timeout de rede não é um prazo rígido se o servidor enviar dados lentamente.
+Ao criar um objetivo, escolha **tipo, complexidade, risco e limite de tokens locais**. A escolha não depende do comprimento do título. Tarefa simples ou revisão estruturada usa procedimento determinístico. Hipótese de complexidade média/alta pode fazer uma tentativa Ollama, somente se habilitada, com até 64 tokens de saída e timeout de rede de 100 segundos. Orçamento inferior a 64 usa procedimento determinístico. Risco alto interrompe o fluxo para revisão. Após falha do Ollama, o roteador aguarda três execuções determinísticas bem-sucedidas antes de tentar de novo. O painel mostra rota, justificativa, orçamento, latência e contagens de tokens; `?` significa contagem desconhecida após timeout. Não há integração com API paga. O timeout de rede não é um prazo rígido se o servidor enviar dados lentamente.
 
 No ensaio controlado, o modelo instalado respondeu em 72,67 s: 41,28 s para carga, 25,18 s para o prompt e 6,17 s para gerar 13 tokens. Isso comprova resposta a um pedido curto, não qualidade de briefing completo.
 
@@ -66,5 +66,7 @@ O primeiro comando recusa substituir arquivos existentes e verifica a cópia. A 
 - Sem sandbox de sistema, código gerado, shell, navegação e integrações externas ficam bloqueados. Um `venv` não isola o host.
 - A autenticação por token protege a API local; não há acesso remoto, múltiplos usuários ou TLS.
 - O worker funciona enquanto o processo da aplicação está aberto; serviço automático do Windows ainda não foi configurado.
+- A inferência lenta ocorre fora da transação de escrita; cancelamento descarta o resultado tardio. Há apenas um worker e ainda falta controle de concorrência para várias instâncias.
+- A aplicação não chama ChatGPT/Codex. Uma integração futura precisa usar um mecanismo oficialmente suportado e autorizado; [ChatGPT e API têm faturamento separado](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform). Nenhuma credencial ou gasto foi ativado.
 
 Veja [arquitetura](docs/architecture.md), [segurança](docs/security.md), [roteiro](docs/roadmap.md) e [diário](docs/progress.md).

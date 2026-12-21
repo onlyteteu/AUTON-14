@@ -13,7 +13,10 @@ def verify(path):
 
 
 def create_backup():
+    storage.ensure_data_dir()
     directory = storage.DATA / "backups"
+    if not directory.resolve().is_relative_to(storage.DATA.resolve()):
+        raise ValueError("Backups devem ficar dentro de .auton")
     directory.mkdir(parents=True, exist_ok=True)
     name = f"auton-{storage.now().replace(':', '').replace('+', '_')}-{secrets.token_hex(3)}.db"
     target = directory / name
@@ -27,7 +30,14 @@ def create_backup():
 
 def restore_to(source, target):
     """Restaura somente para arquivo novo; nunca substitui banco ativo."""
+    storage.ensure_data_dir()
     source, target = Path(source).resolve(), Path(target).resolve()
+    if not (storage.DATA / "backups").resolve().is_relative_to(storage.DATA.resolve()):
+        raise ValueError("Backups devem ficar dentro de .auton")
+    if not source.is_relative_to((storage.DATA / "backups").resolve()):
+        raise ValueError("Backup de origem deve estar dentro de .auton/backups")
+    if not target.is_relative_to(storage.DATA.resolve()):
+        raise ValueError("Destino deve ficar dentro de .auton")
     if target.exists() or target == (storage.DATA / "auton.db").resolve():
         raise ValueError("Destino deve ser um arquivo novo fora do banco ativo")
     if not verify(source):

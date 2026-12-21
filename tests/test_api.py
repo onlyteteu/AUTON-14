@@ -9,7 +9,7 @@ from auton.api import app
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(dir=storage.ROOT)
         storage.DATA = Path(self.tmp.name)
         storage.init()
         self.client = TestClient(app)
@@ -36,3 +36,12 @@ class ApiTests(unittest.TestCase):
                                json={"response": "Enviei o e-mail ao cliente confirmado."})
         self.assertFalse(bad.json()["passed"])
         self.assertEqual(len(self.client.get("/api/state", headers=headers).json()["exercise_evaluations"]), 2)
+
+    def test_remote_client_and_private_paths_blocked(self):
+        headers = {"x-auton-token": self.token}
+        remote = TestClient(app, base_url="http://127.0.0.1:8765", client=("203.0.113.5", 5555))
+        self.assertEqual(remote.get("/api/state", headers=headers).status_code, 403)
+        remote.close()
+        self.assertEqual(self.client.get("/.auton/token", headers=headers).status_code, 404)
+        self.assertEqual(self.client.post("/api/backup").status_code, 401)
+        self.assertEqual(self.client.get("/api/exercises/../../.auton/token", headers=headers).status_code, 404)
