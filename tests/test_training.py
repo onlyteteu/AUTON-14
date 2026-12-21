@@ -29,13 +29,20 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM approvals").fetchone()[0], 0)
 
     def test_timeout_has_separate_attempt_and_fallback(self):
-        with patch.dict(os.environ, {"AUTON_OLLAMA_MODEL": "local-test"}):
+        with patch.dict(os.environ, {"AUTON_OLLAMA_MODEL": "local-test", "AUTON_ENABLE_LOCAL_MODEL": "1"}):
             with patch("auton.models.urlopen", side_effect=TimeoutError):
                 content, attempts = models.draft("x" * 130, difficulty="medium")
         self.assertIn("simulado", content)
         self.assertEqual([a["outcome"] for a in attempts], ["timeout", "fallback"])
         self.assertEqual(attempts[0]["model"], "local-test")
         self.assertEqual(attempts[0]["provider"], "ollama")
+
+    def test_local_model_requires_explicit_enable(self):
+        with patch.dict(os.environ, {"AUTON_OLLAMA_MODEL": "local-test", "AUTON_ENABLE_LOCAL_MODEL": "0"}):
+            with patch("auton.models.urlopen") as call:
+                _, attempts = models.draft("x" * 130, difficulty="medium")
+        call.assert_not_called()
+        self.assertEqual(attempts[0]["provider"], "deterministic")
 
     def test_prompt_and_output_limits(self):
         class FakeResponse:
@@ -44,12 +51,12 @@ class TrainingTests(unittest.TestCase):
             def read(self):
                 return json.dumps({"message": {"content": "Exercício simulado; demanda não validada; revisão humana necessária. " * 2},
                                    "prompt_eval_count": 20, "eval_count": 50}).encode()
-        with patch.dict(os.environ, {"AUTON_OLLAMA_MODEL": "local-test"}):
+        with patch.dict(os.environ, {"AUTON_OLLAMA_MODEL": "local-test", "AUTON_ENABLE_LOCAL_MODEL": "1"}):
             with patch("auton.models.urlopen", return_value=FakeResponse()) as call:
                 _, attempts = models.draft("x" * 1000, difficulty="medium")
         payload = json.loads(call.call_args.args[0].data)
-        self.assertEqual(payload["options"]["num_predict"], 256)
-        self.assertLess(len(payload["messages"][0]["content"]), 700)
+        self.assertEqual(payload["options"]["num_predict"], 64)
+        self.assertLess(len(payload["messages"][0]["content"]), 400)
         self.assertEqual(attempts[0]["outcome"], "ok")
         self.assertEqual(attempts[0]["output_tokens"], 50)
 

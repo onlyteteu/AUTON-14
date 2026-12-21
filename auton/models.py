@@ -5,8 +5,8 @@ from time import monotonic
 from urllib.request import Request, urlopen
 
 MAX_INPUT_CHARS = 400
-MAX_OUTPUT_TOKENS = 256
-MAX_LATENCY_MS = 8000
+MAX_OUTPUT_TOKENS = 64
+MAX_LATENCY_MS = 100000
 
 
 def fallback(title):
@@ -27,7 +27,7 @@ def route(difficulty, risk, local_token_budget, local_failures, local_model):
         return "deterministic", "Limite local de tokens insuficiente."
     if local_failures:
         return "deterministic", "Falha recente do modelo local: evitar repetição e usar procedimento determinístico."
-    return "ollama", "Tarefa mais complexa: uma tentativa local limitada a 256 tokens e 8 segundos."
+    return "ollama", "Modelo local habilitado: uma tentativa de até 64 tokens e timeout de rede de 100 segundos."
 
 
 def usage(provider, model, inp, out, latency, outcome, rationale):
@@ -35,17 +35,16 @@ def usage(provider, model, inp, out, latency, outcome, rationale):
                 latency_ms=latency, outcome=outcome, rationale=rationale)
 
 
-def draft(title, difficulty="low", risk="low", local_token_budget=256, local_failures=0):
-    model = os.environ.get("AUTON_OLLAMA_MODEL", "").strip()
+def draft(title, difficulty="low", risk="low", local_token_budget=64, local_failures=0):
+    model = os.environ.get("AUTON_OLLAMA_MODEL", "").strip() if os.environ.get("AUTON_ENABLE_LOCAL_MODEL") == "1" else ""
     provider, rationale = route(difficulty, risk, local_token_budget, local_failures, model)
     if provider == "blocked":
         return None, [usage("policy", "none", 0, 0, 0, "blocked", rationale)]
     if provider == "deterministic":
         return fallback(title), [usage("deterministic", "template-v1", 0, 0, 0, "ok", rationale)]
 
-    prompt = ("TREINAMENTO SIMULADO. Rascunho breve em português. Diga que é simulado, "
-              "que demanda e preço não foram validados e que exige revisão humana. "
-              "Não alegue pesquisa ou clientes. Objetivo: " + title[:MAX_INPUT_CHARS])
+    prompt = ("Treino simulado. Resuma hipótese, diga que demanda não foi validada e peça revisão humana. "
+              "Sem alegar clientes. Objetivo: " + title[:200])
     payload = json.dumps({"model": model, "stream": False,
                           "options": {"num_predict": min(local_token_budget, MAX_OUTPUT_TOKENS)},
                           "messages": [{"role": "user", "content": prompt}]}).encode()

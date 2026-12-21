@@ -33,7 +33,7 @@ def evaluate(case_id, response):
         raise ValueError("Caso desconhecido")
     prompt, expected, _ = CASES[case_id]
     passed, detail = score(case_id, response)
-    if case_id == "replanning" and models.route("medium", "low", 256, 1, "local")[0] != "deterministic":
+    if case_id == "replanning" and models.route("medium", "low", 64, 1, "local")[0] != "deterministic":
         passed = False
         detail += " Política de replanejamento falhou."
     with storage.connect() as db:

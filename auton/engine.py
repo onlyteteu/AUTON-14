@@ -51,7 +51,7 @@ def tick(goal_id=None):
             policy.require_tool("draft_internal_brief")
             difficulty = "medium" if len(title) > 120 else "low"
             failures = local_failure_cooldown(db)
-            content, attempts = models.draft(title, difficulty=difficulty, local_token_budget=256, local_failures=failures)
+            content, attempts = models.draft(title, difficulty=difficulty, local_token_budget=64, local_failures=failures)
             db.execute("UPDATE tasks SET status='done',result=? WHERE goal_id=? AND tool='draft_internal_brief'",
                        (content, gid))
             for attempt in attempts:
@@ -72,6 +72,14 @@ def tick(goal_id=None):
             if not passed:
                 db.execute("UPDATE goals SET status='failed',updated_at=? WHERE id=?", (storage.now(), gid))
                 return True
+            next_phase = "deliver"
+        elif phase == "deliver":
+            task = db.execute("SELECT result FROM tasks WHERE goal_id=? ORDER BY id DESC LIMIT 1", (gid,)).fetchone()
+            project = db.execute("INSERT INTO projects(goal_id,name,status) VALUES(?,?,?)",
+                                 (gid, f"Projeto interno simulado: {title[:100]}", "awaiting_review"))
+            db.execute("INSERT INTO deliverables(project_id,kind,content,created_at) VALUES(?,?,?,?)",
+                       (project.lastrowid, "briefing_internal", task["result"], storage.now()))
+            storage.event(db, gid, "deliverable", "Briefing interno criado como entrega simulada; nenhum envio externo.")
             next_phase = "approval"
         elif phase == "approval":
             db.execute("INSERT INTO approvals(goal_id,action,detail,status) VALUES(?,?,?,?)",
@@ -85,7 +93,7 @@ def tick(goal_id=None):
         return True
 
 
-def decide(approval_id, approve):
+def decide(approval_id, approve, feedback_note=""):
     with storage.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         approval = db.execute("SELECT * FROM approvals WHERE id=?", (approval_id,)).fetchone()
@@ -96,10 +104,14 @@ def decide(approval_id, approve):
                    ("approved" if approve else "rejected", storage.now(), approval_id))
         db.execute("UPDATE goals SET status=?,updated_at=? WHERE id=?",
                    ("completed" if approve else "rejected", storage.now(), gid))
+        db.execute("UPDATE projects SET status=? WHERE goal_id=?",
+                   ("reviewed" if approve else "rejected", gid))
+        db.execute("INSERT INTO feedback(goal_id,approved,note,created_at) VALUES(?,?,?,?)",
+                   (gid, int(approve), feedback_note[:2000], storage.now()))
         storage.event(db, gid, "decision", "Revisão humana aprovada." if approve else "Revisão humana rejeitada.")
         if approve:
             db.execute("INSERT INTO memories(goal_id,content,created_at) VALUES(?,?,?)",
-                       (gid, "Exercício simulado revisado por Matheus; não constitui validação comercial.", storage.now()))
+                       (gid, "Revisão do exercício simulado aprovada no painel; não constitui validação comercial.", storage.now()))
             db.execute("INSERT INTO skills(goal_id,name,version,status,procedure) VALUES(?,?,?,?,?)",
                        (gid, "Preparar briefing de hipótese", "0.1", "candidate", "Criar hipótese simulada; registrar perguntas; avaliar e pedir revisão humana."))
 

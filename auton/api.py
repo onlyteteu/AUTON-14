@@ -66,6 +66,10 @@ class EvaluationInput(BaseModel):
     response: str = Field(min_length=1, max_length=4000)
 
 
+class DecisionInput(BaseModel):
+    feedback: str = Field(default="", max_length=2000)
+
+
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).parent.parent / "console" / "index.html")
@@ -75,7 +79,7 @@ def index():
 def state():
     with storage.connect() as db:
         return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY id DESC LIMIT 100") for name in
-                ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations")}
+                ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback")}
 
 
 @app.get("/api/exercises")
@@ -118,11 +122,11 @@ def cancel(goal_id: int):
 
 
 @app.post("/api/approvals/{approval_id}/{decision}")
-def decide(approval_id: int, decision: str):
+def decide(approval_id: int, decision: str, data: DecisionInput | None = None):
     if decision not in ("approve", "reject"):
         raise HTTPException(400, "Decisão inválida")
     try:
-        engine.decide(approval_id, decision == "approve")
+        engine.decide(approval_id, decision == "approve", data.feedback if data else "")
         return {"ok": True}
     except ValueError as e:
         raise HTTPException(400, str(e)) from e

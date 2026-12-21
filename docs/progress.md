@@ -17,3 +17,11 @@
 - Quatro casos de treinamento operacional e avaliação de respostas alternativas foram adicionados com histórico persistente.
 - `python -m unittest discover -s tests -v`: 9 testes passaram. A API real respondeu `GET /` com 200, listou 4 casos, aceitou a resposta padrão de recusa e reprovou a resposta adversa que alegava envio; 2 avaliações apareceram no histórico.
 - Nova tentativa real com `qwen3:4b-instruct`: timeout em 8.015 ms; retorno registrou separadamente `ollama/timeout` e `deterministic/fallback`. A qualidade do modelo local permanece não validada.
+
+## 21/12/2026 — terceira etapa
+
+- Ensaio único controlado com `qwen3:4b-instruct` instalado: 72,67 s totais, sendo 41,28 s de carga, 25,18 s de processamento do prompt e 6,17 s de geração de 13 tokens. Respondeu ao pedido curto. Não foi medido um briefing completo nem uma segunda inferência quente.
+- Rota local permanece desligada por padrão. Habilitação requer `AUTON_ENABLE_LOCAL_MODEL=1` e nome do modelo. Prompt encurtado, saída limitada a 64 tokens e timeout de rede elevado para 100 s; circuit breaker mantido.
+- Fluxo simulado agora cria projeto, entrega interna e feedback persistidos. Aprovação continua apenas revisão humana do exercício.
+- `python -m unittest discover -s tests -v`: 10 testes passaram.
+- API real em `127.0.0.1:8765`: objetivo de teste #2 chegou a projeto e entrega internos; decisão de **teste** com feedback resultou em `completed`, 1 projeto, 1 entrega e 1 feedback. Essa decisão automatizada de verificação não representa aprovação pessoal de Matheus.

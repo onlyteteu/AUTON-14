@@ -26,17 +26,22 @@ O token e o banco ficam em `.auton/`, fora do Git. O servidor só deve ser inici
 
 ## Modelo local opcional
 
-Sem configuração, o briefing usa um procedimento determinístico de custo zero. Para permitir Ollama local em tarefas mais difíceis, antes de iniciar o servidor:
+O modelo local fica desligado por padrão. Para habilitá-lo em tarefas mais difíceis, antes de iniciar o servidor:
 
 ```powershell
 $env:AUTON_OLLAMA_MODEL = "qwen3:4b-instruct"
+$env:AUTON_ENABLE_LOCAL_MODEL = "1"
 ```
 
-O roteador escolhe procedimento determinístico para tarefas simples. Tarefas acima de 120 caracteres podem fazer **uma** tentativa local de até 256 tokens de saída e 8 segundos. Após falha do Ollama, aguarda três execuções determinísticas bem-sucedidas antes de tentar de novo. Não há integração com API paga. O painel registra separadamente a tentativa que falhou e o fallback, com justificativa, tokens informados, latência e custo monetário zero (eletricidade não medida).
+O roteador escolhe procedimento determinístico para tarefas simples. Tarefas acima de 120 caracteres podem fazer **uma** tentativa local de até 64 tokens de saída, com timeout de rede de 100 segundos. Após falha do Ollama, aguarda três execuções determinísticas bem-sucedidas antes de tentar de novo. Não há integração com API paga. O painel registra separadamente a tentativa que falhou e o fallback, com justificativa, tokens informados, latência e custo monetário zero (eletricidade não medida). O timeout de rede não é um prazo rígido se o servidor enviar dados lentamente.
+
+No ensaio controlado, o modelo instalado respondeu em 72,67 s: 41,28 s para carga, 25,18 s para o prompt e 6,17 s para gerar 13 tokens. Isso comprova resposta a um pedido curto, não qualidade de briefing completo.
 
 ## Treinamento operacional
 
 Na seção **Treinamento operacional**, execute quatro casos simulados: aprovação, incerteza, recusa de ação externa e replanejamento após falha local. Também pode escrever uma resposta alternativa e avaliá-la com a rubrica textual. Resultado e justificativa ficam no histórico e na exportação. Uma nota de aprovação nessa rubrica não comprova segurança em situações reais.
+
+O fluxo de objetivo cria uma oportunidade fictícia, um projeto e uma entrega interna. A revisão humana permite registrar feedback e gera memória e skill **candidata** quando aprovada. Não há entrega externa.
 
 ## Dados e backup
 
