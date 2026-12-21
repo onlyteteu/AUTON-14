@@ -54,9 +54,9 @@
 - `python -m unittest discover -s tests -q`: 19 testes passaram em 1,044 s.
 - Smoke HTTP real em `127.0.0.1:8765`: duas demandas fictícias inseridas; execução #1 chegou a `waiting_review`, selecionou a demanda #2, gravou guia e amostra e registrou cinco passagens de papel. A revisão ficou pendente para Matheus. Nenhum modelo externo foi chamado.
 
-## 21/12/2026 — ponte manual para Codex
+## 21/12/2026 — correção do plano de integração
 
-- `codex-cli 0.179.0-alpha.5.1` encontrado no computador; `codex exec --help` confirmou entrada por stdin, `--sandbox read-only`, `--output-schema`, `--no-subagents` e `--ephemeral`. Consulta à documentação oficial confirmou uso não interativo com saída estruturada.
-- Modo `codex_manual` prepara um pedido curto para todas as demandas, espera resultado, valida JSON/IDs/passos/critério/lacunas e retoma a construção interna. Nenhum subprocesso Codex é iniciado pelo Auton; nenhuma credencial foi lida ou usada.
-- `python -m unittest discover -s tests -q`: 20 testes passaram em 1,018 s. O teste novo cobriu pedido, validação de todos os IDs, rejeição de seleção inválida, importação e retomada até revisão.
-- Smoke HTTP real em `127.0.0.1:8765`: execução #2 em modo manual chegou a `waiting_codex`/`codex_wait`; pedido de 921 caracteres ficou `prepared` na central. Nenhum comando Codex foi executado e nenhuma conta foi usada.
+- Matheus rejeitou o transporte manual de pedidos e respostas para outro chat. A ponte `codex_manual` foi retirada do código, API, painel e instruções. O banco existente não foi apagado: a execução antiga que esperava importação foi marcada `paused_unsupported`; o histórico legado continua incluído na exportação JSON.
+- Verificadas as documentações oficiais de Sign in with ChatGPT, Codex app-server e Codex SDK. O fluxo alvo é autenticação autorizada e trabalho dentro da central. Elegibilidade real da conta e isolamento do Codex com ferramentas ainda não foram verificados; não houve login, leitura de token ChatGPT ou chamada ao provedor. Ver `docs/integracao-chatgpt.md`.
+- `.venv\Scripts\python -m unittest discover -s tests -q`: **20 testes passaram** em 0,985 s, incluindo preservação e pausa de execução legada.
+- Servidor reiniciado somente em `127.0.0.1:8765`. Smoke HTTP real: página 200, botão manual ausente, 2 execuções no banco (1 legada pausada), API sem token 401. Nenhuma execução externa foi iniciada.

@@ -56,7 +56,6 @@ def init():
         INSERT OR IGNORE INTO schema_version VALUES(4);
         INSERT OR IGNORE INTO schema_version VALUES(5);
         INSERT OR IGNORE INTO schema_version VALUES(6);
-        INSERT OR IGNORE INTO schema_version VALUES(7);
         CREATE TABLE IF NOT EXISTS goals(
           id INTEGER PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
           phase TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -161,11 +160,6 @@ def init():
           id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL UNIQUE REFERENCES production_runs(id),
           approved INTEGER NOT NULL, feedback TEXT NOT NULL, decided_at TEXT NOT NULL
         );
-        CREATE TABLE IF NOT EXISTS codex_requests(
-          id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL UNIQUE REFERENCES production_runs(id),
-          prompt TEXT NOT NULL, status TEXT NOT NULL,
-          response_json TEXT, created_at TEXT NOT NULL, completed_at TEXT
-        );
         INSERT OR IGNORE INTO goal_policies(goal_id,task_type,complexity,risk,local_token_budget,context_summary)
           SELECT id,'hypothesis_brief','low','low',64,substr(title,1,200) FROM goals;
         INSERT OR IGNORE INTO skill_versions(skill_id,version,source_goal_id,preconditions,acceptance,procedure,created_at)
@@ -183,8 +177,9 @@ def init():
             db.execute("ALTER TABLE goal_policies ADD COLUMN selected_role TEXT NOT NULL DEFAULT 'executor'")
         db.execute("UPDATE goal_policies SET selected_role='avaliador' WHERE task_type='quality_review' AND selected_role!='avaliador'")
         production_columns = {r[1] for r in db.execute("PRAGMA table_info(production_runs)")}
-        if "mode" not in production_columns:
-            db.execute("ALTER TABLE production_runs ADD COLUMN mode TEXT NOT NULL DEFAULT 'baseline'")
+        if "mode" in production_columns:
+            # Preserva o registro da ponte antiga sem mantê-lo à espera de importação manual.
+            db.execute("UPDATE production_runs SET status='paused_unsupported' WHERE mode='codex_manual' AND status='waiting_codex'")
 
 
 def rows(db, sql, args=()):
@@ -198,5 +193,8 @@ def event(db, goal_id, kind, detail):
 
 def export_json():
     with connect() as db:
-        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "goal_policies", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions", "codex_requests")
-        return {name: rows(db, f"SELECT * FROM {name}") for name in names}
+        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "goal_policies", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions")
+        data = {name: rows(db, f"SELECT * FROM {name}") for name in names}
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='codex_requests'").fetchone():
+            data["legacy_codex_requests"] = rows(db, "SELECT * FROM codex_requests")
+        return data

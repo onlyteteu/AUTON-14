@@ -1,5 +1,7 @@
 # Próximos passos
 
+0. Integrar conversa e curadoria forte **dentro da central** pela via oficial Sign in with ChatGPT, após verificar elegibilidade com autorização explícita do proprietário. Primeiro implementar e testar fluxo com provedor simulado, sem ler credenciais; depois ensaio real pequeno e medido. Ver [diagnóstico](integracao-chatgpt.md). Para o construtor Codex com ferramentas, exigir isolamento de leitura/execução antes da ativação.
+
 1. Melhorar avaliação com casos adversos e revisão de qualidade; medir falhas por tipo de tarefa e modelo.
    - Já existem quatro casos e uma rubrica textual; próximo passo é usar julgamentos humanos e exemplos adversos mais variados.
 2. Separar worker do servidor, acrescentar lease, limites de tentativa e registro de exceções.
@@ -11,5 +13,4 @@
 8. Validar qualidade e latência de briefings do modelo local com casos pequenos; avaliar alternativa mais rápida antes de habilitar por padrão. A chamada já ocorre fora da transação de escrita, mas não há interrupção física da inferência em curso.
 10. Adicionar lease por objetivo para múltiplos workers, medição de qualidade por tipo de tarefa e limites de tempo rígidos por tarefa antes de ativar provedores externos.
 11. Conectar um modelo capaz ao curador/planejador por gateway autorizado, validar cada demanda com fontes e testar a qualidade do guia contra o baseline. Conectar um executor mais econômico somente após sandbox de sistema e testes de artefatos. Manter provedor, custo e revisão visíveis.
-12. Validar isolamento da CLI Codex no Windows e autorização/limites de uso; então automatizar a ponte com timeout, saída estruturada, auditoria e aprovação por execução. A ponte atual é manual e não comprova identidade do provedor importado.
 9. Criar avaliação mais forte de skills com dados independentes, revisão humana de cada versão e rollback; hoje só existe ensaio textual simulado.

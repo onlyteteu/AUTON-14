@@ -54,6 +54,19 @@ class ProductionTests(unittest.TestCase):
         self.assertEqual(len(state["production_items"]), 1)
         client.close()
 
+    def test_manual_bridge_history_is_paused_and_preserved(self):
+        with storage.connect() as db:
+            db.execute("ALTER TABLE production_runs ADD COLUMN mode TEXT NOT NULL DEFAULT 'baseline'")
+            db.execute("CREATE TABLE codex_requests(id INTEGER PRIMARY KEY, run_id INTEGER, prompt TEXT, status TEXT, response_json TEXT, created_at TEXT, completed_at TEXT)")
+            db.execute("INSERT INTO production_runs(id,status,phase,mode,created_at,updated_at) VALUES(1,'waiting_codex','codex_wait','codex_manual',?,?)", (storage.now(), storage.now()))
+            db.execute("INSERT INTO codex_requests(run_id,prompt,status,created_at) VALUES(1,'pedido antigo','prepared',?)", (storage.now(),))
+        storage.init()
+        with storage.connect() as db:
+            status = db.execute("SELECT status FROM production_runs WHERE id=1").fetchone()[0]
+        self.assertEqual(status, "paused_unsupported")
+        exported = storage.export_json()
+        self.assertEqual(exported["legacy_codex_requests"][0]["prompt"], "pedido antigo")
+
 
 if __name__ == "__main__":
     unittest.main()

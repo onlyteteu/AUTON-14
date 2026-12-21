@@ -14,30 +14,23 @@ def add_demand(title, details, source_kind="simulated", source_label="Exercício
         return cur.lastrowid
 
 
-def start(mode="baseline"):
-    if mode not in ("baseline", "codex_manual"):
-        raise ValueError("Modo inválido")
+def start():
     with storage.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         demand_ids = [r[0] for r in db.execute("SELECT id FROM demands WHERE status='available' ORDER BY id")]
         if not demand_ids:
             raise ValueError("Adicione ao menos uma demanda antes de iniciar")
-        if mode == "codex_manual" and len(demand_ids) > 20:
-            raise ValueError("Pedido Codex limitado a 20 demandas; divida a entrada em lotes")
-        if mode == "codex_manual":
-            from .codex_bridge import make_prompt
-            make_prompt(db.execute("SELECT * FROM demands WHERE status='available' ORDER BY id").fetchall())
         stamp = storage.now()
-        cur = db.execute("INSERT INTO production_runs(status,phase,mode,created_at,updated_at) VALUES(?,?,?,?,?)",
-                         ("running", "collect", mode, stamp, stamp))
+        cur = db.execute("INSERT INTO production_runs(status,phase,created_at,updated_at) VALUES(?,?,?,?)",
+                         ("running", "collect", stamp, stamp))
         for did in demand_ids:
             db.execute("INSERT INTO production_items(run_id,demand_id) VALUES(?,?)", (cur.lastrowid, did))
         return cur.lastrowid
 
 
-def handoff(db, run_id, role, requested, summary, output, rationale, provider="deterministic_baseline"):
+def handoff(db, run_id, role, requested, summary, output, rationale):
     db.execute("INSERT INTO role_handoffs(run_id,role,requested_class,actual_provider,input_summary,output,rationale,created_at) VALUES(?,?,?,?,?,?,?,?)",
-               (run_id, role, requested, provider, summary[:300], output[:4000], rationale, storage.now()))
+               (run_id, role, requested, "deterministic_baseline", summary[:300], output[:4000], rationale, storage.now()))
 
 
 def tick(run_id=None):
@@ -52,11 +45,6 @@ def tick(run_id=None):
             summary = "; ".join(f"#{d['id']} {d['title'][:60]}" for d in items)[:300]
             handoff(db, rid, "coletor", "economical", "Demandas inseridas pelo proprietário",
                     summary, "Inventário interno; nenhuma busca externa foi feita.")
-            if run["mode"] == "codex_manual":
-                from .codex_bridge import prepare
-                prepare(db, rid, items)
-                db.execute("UPDATE production_runs SET status='waiting_codex',phase='codex_wait',updated_at=? WHERE id=?", (storage.now(), rid))
-                return True
             next_phase = "curate"
         elif phase == "curate":
             for d in items:
@@ -98,8 +86,7 @@ def tick(run_id=None):
             next_phase = "evaluate"
         elif phase == "evaluate":
             passed = bool(run["guide"] and run["artifact"] and "Lacunas:" in run["guide"] and
-                          "Checklist:" in run["artifact"] and "Passos recebidos do planejador:" in run["artifact"] and
-                          "1. " in run["artifact"])
+                          "Checklist:" in run["artifact"] and "1. Confirmar" in run["artifact"])
             evaluation = "Estrutura interna passou; qualidade e demanda reais não foram verificadas." if passed else "Estrutura interna incompleta."
             db.execute("UPDATE production_runs SET evaluation=? WHERE id=?", (evaluation, rid))
             handoff(db, rid, "avaliador", "economical", "Guia e amostra internos", evaluation,
