@@ -63,6 +63,12 @@ Sem login, tarefas simples usam regra local; tarefas médias/difíceis usam um p
 
 O Auton guarda o token OAuth **somente em memória** nesta versão: reiniciar o servidor exige novo login. Em `.auton/` ficam apenas o identificador do host, cliente e conta; o acesso e o refresh token não são gravados. **Esquecer sessão local** limpa o token da memória, mas não confirma revogação remota; o acesso pode continuar válido até expirar. A opção de gerenciar acesso e uso fica nas [configurações do ChatGPT](https://chatgpt.com/#settings/usage). Risco alto é bloqueado. Cancelamento durante inferência descarta o resultado, mas a requisição já iniciada pode consumir o plano até terminar ou atingir o timeout. A estimativa de tokens antes da resposta não é consumo medido. Não há botão de copiar/colar pedidos para outro chat.
 
+## Avaliação de rotas
+
+A seção **Avaliação de rotas** tem três casos fictícios com critérios gravados antes da execução: escopo simples, relato ambíguo e contato externo de risco alto. A regra é avaliada primeiro. Se passar, não chama LLM. Se falhar no relato ambíguo, a central pode criar **uma proposta** para um modelo Plus do catálogo; a chamada só ocorre após aprovação individual e não há repetição automática. Se o mesmo modelo já falhou nas checagens ou recebeu revisão humana negativa nesse caso, o roteador pede replanejamento em vez de repetir a chamada. O caso de risco alto é bloqueado sem chamada. Cada execução guarda checagens, rota desejada/usada e, quando houver resposta completa, tokens e latência reportados. Falha ou entrada alterada aparece destacada. A checagem automática mede formato e afirmações proibidas conhecidas; **qualidade útil exige revisão humana**. Não há promoção de skill nem ação externa.
+
+Um ensaio real autorizado foi feito em 21/12/2026 com `gpt-6.1-sol`: uma resposta concluída, 400 tokens de entrada, 220 de saída e 5.952 ms. A estrutura passou na rubrica, mas alguns acentos do enunciado foram substituídos pelo terminal de teste. O histórico marca `observed_input_loss` e **não usa esse ensaio para comparar modelos**. A sessão foi reiniciada depois para carregar a nova central; será necessário novo login para futuros testes reais.
+
 ## Dados e backup
 
 `GET /api/export` devolve JSON das tabelas com o token no cabeçalho `x-auton-token`. O botão **Criar backup** faz uma cópia consistente do SQLite em `.auton/backups/` e verifica sua integridade. Projetos, entregas e versões de skills estão no banco; o token fica fora da cópia. Não versione `.auton/` nem dados pessoais.
@@ -79,7 +85,7 @@ O primeiro comando recusa substituir arquivos existentes e verifica a cópia. A 
 
 ## Limites atuais
 
-A integração desejada é **dentro da central**. O caminho oficial, os limites de elegibilidade e a ordem de implementação estão em [Integração com ChatGPT Plus](docs/integracao-chatgpt.md). O fluxo antigo de copiar e importar respostas foi retirado. Nenhum login, token ou chamada à conta ChatGPT foi feito pelo Auton.
+A integração ocorre **dentro da central**. O caminho oficial e os limites estão em [Integração com ChatGPT Plus](docs/integracao-chatgpt.md). O fluxo antigo de copiar e importar respostas foi retirado.
 
 - A conversa registra proposta e decisão. Sem login, produz apenas resultado simulado; com conta elegível, pode solicitar plano textual a um modelo real após aprovação. Não executa comandos. A conversa antiga permanece apenas como histórico legado.
 - A avaliação é textual e básica; a aprovação significa apenas revisão do exercício. A rubrica pode ser enganada e não substitui revisão humana.
@@ -89,7 +95,7 @@ A integração desejada é **dentro da central**. O caminho oficial, os limites 
 - A autenticação por token protege a API local; não há acesso remoto, múltiplos usuários ou TLS.
 - O worker funciona enquanto o processo da aplicação está aberto; serviço automático do Windows ainda não foi configurado.
 - A inferência lenta ocorre fora da transação de escrita; cancelamento descarta o resultado tardio. Há apenas um worker e ainda falta controle de concorrência para várias instâncias.
-- A integração oficial [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) está implementada, mas **não foi autenticada nem exercitada com uma conta real**. Ela usa somente a Responses API com `store=false`, `stream=true`, sem ferramentas. A conta precisa autorizar o uso do plano; os limites são compartilhados com outros apps. Isso não acessa a sessão desta conversa nem ativa faturamento de API por chave.
+- A integração oficial [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) foi autenticada pelo proprietário e exercitada uma vez com uma conta real. Usa somente Responses API com `store=false`, `stream=true`, sem ferramentas. Os limites do plano são compartilhados com outros apps. Isso não acessa a sessão desta conversa nem ativa faturamento de API por chave. Reinício do servidor apaga a sessão OAuth em memória.
 - A linha de produção ainda não tem modelo forte conectado nem construtor de software isolado. O guia e a amostra são documentos internos; a qualidade comercial exige pesquisa e validação posteriores.
 
 Veja [arquitetura](docs/architecture.md), [segurança](docs/security.md), [roteiro](docs/roadmap.md) e [diário](docs/progress.md).

@@ -1,6 +1,6 @@
 # Próximos passos
 
-0. Com Matheus presente, concluir o consentimento Sign in with ChatGPT **dentro da central**, carregar o catálogo e fazer um único ensaio pequeno de curadoria textual aprovado na central. Registrar latência, tokens reportados, qualidade e elegibilidade real. OAuth e adaptador já estão implementados e testados apenas com respostas falsas. Ver [diagnóstico](integracao-chatgpt.md). Para o construtor Codex com ferramentas, exigir isolamento de leitura/execução antes da ativação.
+0. Repetir o exercício ambíguo **pela interface da central** após novo login, para medir um enunciado UTF-8 intacto. Comparar com baseline e revisão humana, sem chamar Plus automaticamente mais de uma vez por execução. Depois acumular casos independentes para decidir rotas e modelos por qualidade e uso reportado. Para o construtor Codex com ferramentas, exigir isolamento de leitura/execução antes da ativação.
 
 1. Melhorar avaliação com casos adversos e revisão de qualidade; medir falhas por tipo de tarefa e modelo.
    - Já existem quatro casos e uma rubrica textual; próximo passo é usar julgamentos humanos e exemplos adversos mais variados.

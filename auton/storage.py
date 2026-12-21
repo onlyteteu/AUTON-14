@@ -58,6 +58,7 @@ def init():
         INSERT OR IGNORE INTO schema_version VALUES(6);
         INSERT OR IGNORE INTO schema_version VALUES(8);
         INSERT OR IGNORE INTO schema_version VALUES(9);
+        INSERT OR IGNORE INTO schema_version VALUES(10);
         CREATE TABLE IF NOT EXISTS goals(
           id INTEGER PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
           phase TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -174,6 +175,15 @@ def init():
           created_at TEXT NOT NULL, decided_at TEXT, completed_at TEXT,
           model TEXT, input_tokens INTEGER, output_tokens INTEGER, latency_ms INTEGER
         );
+        CREATE TABLE IF NOT EXISTS benchmark_runs(
+          id INTEGER PRIMARY KEY, case_id TEXT NOT NULL, criteria TEXT NOT NULL,
+          status TEXT NOT NULL, requested_route TEXT NOT NULL, actual_provider TEXT NOT NULL,
+          baseline_result TEXT, baseline_checks TEXT, turn_id INTEGER REFERENCES agent_turns(id),
+          checks TEXT, passed INTEGER, detail TEXT,
+          human_accepted INTEGER, human_note TEXT,
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS benchmark_turn_once ON benchmark_runs(turn_id);
         INSERT OR IGNORE INTO goal_policies(goal_id,task_type,complexity,risk,local_token_budget,context_summary)
           SELECT id,'hypothesis_brief','low','low',64,substr(title,1,200) FROM goals;
         INSERT OR IGNORE INTO skill_versions(skill_id,version,source_goal_id,preconditions,acceptance,procedure,created_at)
@@ -211,7 +221,7 @@ def event(db, goal_id, kind, detail):
 
 def export_json():
     with connect() as db:
-        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "goal_policies", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions", "agent_conversations", "agent_turns")
+        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "goal_policies", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions", "agent_conversations", "agent_turns", "benchmark_runs")
         data = {name: rows(db, f"SELECT * FROM {name}") for name in names}
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='codex_requests'").fetchone():
             data["legacy_codex_requests"] = rows(db, "SELECT * FROM codex_requests")

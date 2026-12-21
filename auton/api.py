@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import agent, backup, engine, exercises, production, siwc, skills, storage
+from . import agent, backup, benchmarks, engine, exercises, production, siwc, skills, storage
 
 
 async def worker():
@@ -18,6 +18,7 @@ async def worker():
             await asyncio.to_thread(engine.tick)
             await asyncio.to_thread(production.tick)
             await asyncio.to_thread(agent.tick)
+            await asyncio.to_thread(benchmarks.tick)
         except Exception:
             pass  # A etapa permanece no banco e pode ser retomada.
         await asyncio.sleep(1)
@@ -83,6 +84,15 @@ class AgentDecisionInput(BaseModel):
     feedback: str = Field(default="", max_length=2000)
 
 
+class BenchmarkStartInput(BaseModel):
+    model: str | None = Field(default=None, max_length=100)
+
+
+class BenchmarkReviewInput(BaseModel):
+    accepted: bool
+    note: str = Field(default="", max_length=2000)
+
+
 class EvaluationInput(BaseModel):
     response: str = Field(min_length=1, max_length=4000)
 
@@ -116,7 +126,38 @@ def index():
 def state():
     with storage.connect() as db:
         return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY {'goal_id' if name == 'goal_policies' else 'run_id' if name == 'production_items' else 'id'} DESC LIMIT 100") for name in
-                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions", "agent_conversations", "agent_turns")}
+                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions", "agent_conversations", "agent_turns", "benchmark_runs")}
+
+
+@app.get("/api/benchmarks")
+def benchmark_cases():
+    return [{"id": key, "title": case["title"], "complexity": case["complexity"],
+             "risk": case["risk"], "criteria": case["criteria"]} for key, case in benchmarks.CASES.items()]
+
+
+@app.post("/api/benchmarks/{case_id}")
+def run_benchmark(case_id: str, data: BenchmarkStartInput | None = None):
+    try:
+        return {"id": benchmarks.start(case_id, data.model if data else None)}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/benchmarks/{run_id}/review")
+def review_benchmark(run_id: int, data: BenchmarkReviewInput):
+    try:
+        benchmarks.review(run_id, data.accepted, data.note)
+        return {"ok": True}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/benchmarks/{case_id}/assess/{turn_id}")
+def assess_benchmark_turn(case_id: str, turn_id: int):
+    try:
+        return {"id": benchmarks.assess_existing_turn(case_id, turn_id)}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @app.get("/api/agent/status")
