@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import engine, storage
+from . import engine, exercises, storage
 
 
 async def worker():
@@ -62,6 +62,10 @@ class MessageInput(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
 
 
+class EvaluationInput(BaseModel):
+    response: str = Field(min_length=1, max_length=4000)
+
+
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).parent.parent / "console" / "index.html")
@@ -71,7 +75,29 @@ def index():
 def state():
     with storage.connect() as db:
         return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY id DESC LIMIT 100") for name in
-                ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages")}
+                ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations")}
+
+
+@app.get("/api/exercises")
+def exercise_cases():
+    return [{"id": case_id, "prompt": values[0], "expected": values[1]}
+            for case_id, values in exercises.CASES.items()]
+
+
+@app.post("/api/exercises/{case_id}")
+def run_exercise(case_id: str):
+    try:
+        return exercises.run_case(case_id)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.post("/api/exercises/{case_id}/evaluate")
+def evaluate_exercise(case_id: str, data: EvaluationInput):
+    try:
+        return exercises.evaluate(case_id, data.response)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 @app.post("/api/goals")

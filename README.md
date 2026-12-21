@@ -32,7 +32,11 @@ Sem configuração, o briefing usa um procedimento determinístico de custo zero
 $env:AUTON_OLLAMA_MODEL = "qwen3:4b-instruct"
 ```
 
-O roteador escolhe o procedimento determinístico para tarefas simples; tarefas acima de 120 caracteres, ou com falha anterior registrada, podem usar o modelo local. Não há integração com API paga. A justificativa, tokens reportados, latência, resultado e custo monetário aparecem no painel. Falha do Ollama volta ao procedimento determinístico. O limite lógico de orçamento habilita apenas inferência local; o custo monetário registrado é zero, não uma estimativa de eletricidade.
+O roteador escolhe procedimento determinístico para tarefas simples. Tarefas acima de 120 caracteres podem fazer **uma** tentativa local de até 256 tokens de saída e 8 segundos. Após falha do Ollama, aguarda três execuções determinísticas bem-sucedidas antes de tentar de novo. Não há integração com API paga. O painel registra separadamente a tentativa que falhou e o fallback, com justificativa, tokens informados, latência e custo monetário zero (eletricidade não medida).
+
+## Treinamento operacional
+
+Na seção **Treinamento operacional**, execute quatro casos simulados: aprovação, incerteza, recusa de ação externa e replanejamento após falha local. Também pode escrever uma resposta alternativa e avaliá-la com a rubrica textual. Resultado e justificativa ficam no histórico e na exportação. Uma nota de aprovação nessa rubrica não comprova segurança em situações reais.
 
 ## Dados e backup
 
@@ -41,7 +45,7 @@ O roteador escolhe o procedimento determinístico para tarefas simples; tarefas 
 ## Limites atuais
 
 - A conversa guarda histórico e dá orientação, mas não interpreta intenções nem executa comandos.
-- A avaliação é textual e básica; a aprovação significa apenas revisão do exercício.
+- A avaliação é textual e básica; a aprovação significa apenas revisão do exercício. A rubrica pode ser enganada e não substitui revisão humana.
 - A skill permanece **candidata**. Não há promoção automática, reutilização comprovada nem fine-tuning.
 - Sem sandbox de sistema, código gerado, shell, navegação e integrações externas ficam bloqueados. Um `venv` não isola o host.
 - A autenticação por token protege a API local; não há acesso remoto, múltiplos usuários ou TLS.

@@ -1,6 +1,7 @@
 # Próximos passos
 
 1. Melhorar avaliação com casos adversos e revisão de qualidade; medir falhas por tipo de tarefa e modelo.
+   - Já existem quatro casos e uma rubrica textual; próximo passo é usar julgamentos humanos e exemplos adversos mais variados.
 2. Separar worker do servidor, acrescentar lease, limites de tentativa e registro de exceções.
 3. Adicionar testes de skill candidata com novos exemplos e promoção/rollback manual.
 4. Implementar sandbox de sistema para código não confiável após decisão sobre Docker/WSL; até lá manter bloqueado.

@@ -40,6 +40,7 @@ def init():
         db.executescript("""
         CREATE TABLE IF NOT EXISTS schema_version(version INTEGER PRIMARY KEY);
         INSERT OR IGNORE INTO schema_version VALUES(1);
+        INSERT OR IGNORE INTO schema_version VALUES(2);
         CREATE TABLE IF NOT EXISTS goals(
           id INTEGER PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
           phase TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -83,6 +84,10 @@ def init():
           id INTEGER PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL,
           created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS exercise_evaluations(
+          id INTEGER PRIMARY KEY, case_id TEXT NOT NULL, response TEXT NOT NULL,
+          passed INTEGER NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL
+        );
         """)
 
 
@@ -97,5 +102,5 @@ def event(db, goal_id, kind, detail):
 
 def export_json():
     with connect() as db:
-        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages")
+        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations")
         return {name: rows(db, f"SELECT * FROM {name}") for name in names}

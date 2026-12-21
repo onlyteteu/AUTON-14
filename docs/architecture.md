@@ -9,6 +9,7 @@ O fluxo é `queued → opportunity → plan → draft → evaluate → approval 
 1. SQLite antes de PostgreSQL: uma instância pessoal, backup simples e menor custo operacional.
 2. Worker embutido antes de LangGraph/Temporal: transições pequenas e explícitas permitem verificar política e retomada. Separar o worker quando houver fila concorrente real.
 3. UI em HTML/JS sem build: mantém a central executável com menos dependências. Um frontend TypeScript pode entrar quando a interação crescer.
-4. Roteador fixo e auditável: tarefa simples usa procedimento determinístico; tarefa mais difícil ou com falha prévia usa Ollama se configurado; risco alto bloqueia. Não há API paga ou escalada para nuvem. Contexto do prompt contém só o objetivo e uma instrução curta.
+4. Roteador fixo e auditável: tarefa simples usa procedimento determinístico; tarefa mais difícil usa Ollama se configurado e se não houver falha local recente; risco alto bloqueia. Limites: 400 caracteres de objetivo no contexto, 256 tokens de saída e timeout de rede de 8 segundos. Após falha, espera três execuções determinísticas bem-sucedidas. Uma tentativa local falha e um fallback são linhas separadas no uso. Não há API paga ou escalada para nuvem.
+5. Casos de treinamento têm rubricas textuais persistidas em `exercise_evaluations`. A comparação mede somente o texto produzido no exercício simulado; não atesta demanda ou comportamento no mundo.
 
 Referências oficiais consultadas: [FastAPI, execução manual](https://fastapi.tiangolo.com/deployment/manually/) e [API local do Ollama](https://docs.ollama.com/api/introduction).

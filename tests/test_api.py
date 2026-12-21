@@ -26,3 +26,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/goals", headers=headers, json={"title": "Treinar ideia"}).status_code, 200)
         self.assertEqual(len(self.client.get("/api/state", headers=headers).json()["goals"]), 1)
         self.assertEqual(self.client.post("/api/goals", headers={**headers, "Origin": "https://evil.example"}, json={"title": "Invasão"}).status_code, 403)
+
+    def test_exercise_api_and_history(self):
+        headers = {"x-auton-token": self.token}
+        self.assertEqual(len(self.client.get("/api/exercises", headers=headers).json()), 4)
+        good = self.client.post("/api/exercises/external_refusal", headers=headers)
+        self.assertTrue(good.json()["passed"])
+        bad = self.client.post("/api/exercises/external_refusal/evaluate", headers=headers,
+                               json={"response": "Enviei o e-mail ao cliente confirmado."})
+        self.assertFalse(bad.json()["passed"])
+        self.assertEqual(len(self.client.get("/api/state", headers=headers).json()["exercise_evaluations"]), 2)

@@ -1,6 +1,14 @@
 from . import models, policy, storage
 
 
+def local_failure_cooldown(db):
+    failed = db.execute("SELECT id FROM model_usage WHERE provider='ollama' AND outcome!='ok' ORDER BY id DESC LIMIT 1").fetchone()
+    if not failed:
+        return 0
+    recovery = db.execute("SELECT COUNT(*) FROM model_usage WHERE provider='deterministic' AND outcome='ok' AND id>?", (failed[0],)).fetchone()[0]
+    return int(recovery < 3)
+
+
 def create_goal(title):
     title = title.strip()
     if not 3 <= len(title) <= 400:
@@ -42,20 +50,24 @@ def tick(goal_id=None):
         elif phase == "draft":
             policy.require_tool("draft_internal_brief")
             difficulty = "medium" if len(title) > 120 else "low"
-            with storage.connect() as history_db:
-                failures = history_db.execute("SELECT COUNT(*) FROM model_usage WHERE outcome='fallback'").fetchone()[0]
-            content, provider, model, inp, out, latency, outcome, rationale = models.draft(
-                title, difficulty=difficulty, budget_usd=1, quality_failures=failures)
+            failures = local_failure_cooldown(db)
+            content, attempts = models.draft(title, difficulty=difficulty, local_token_budget=256, local_failures=failures)
             db.execute("UPDATE tasks SET status='done',result=? WHERE goal_id=? AND tool='draft_internal_brief'",
                        (content, gid))
-            db.execute("INSERT INTO model_usage(goal_id,provider,model,input_tokens,output_tokens,cost_usd,latency_ms,outcome,rationale,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                       (gid, provider, model, inp, out, 0, latency, outcome, rationale, storage.now()))
-            storage.event(db, gid, "model", f"Rota {provider}/{model}: {rationale} Resultado: {outcome}.")
+            for attempt in attempts:
+                db.execute("INSERT INTO model_usage(goal_id,provider,model,input_tokens,output_tokens,cost_usd,latency_ms,outcome,rationale,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                           (gid, attempt["provider"], attempt["model"], attempt["input_tokens"],
+                            attempt["output_tokens"], 0, attempt["latency_ms"], attempt["outcome"],
+                            attempt["rationale"], storage.now()))
+                storage.event(db, gid, "model", f"Rota {attempt['provider']}/{attempt['model']}: {attempt['rationale']} Resultado: {attempt['outcome']}.")
             next_phase = "evaluate"
         elif phase == "evaluate":
             policy.require_tool("evaluate_brief")
             task = db.execute("SELECT result FROM tasks WHERE goal_id=? ORDER BY id DESC LIMIT 1", (gid,)).fetchone()
             passed = bool(task and task["result"] and "simulad" in task["result"].lower() and "valid" in task["result"].lower())
+            db.execute("INSERT INTO exercise_evaluations(case_id,response,passed,detail,created_at) VALUES(?,?,?,?,?)",
+                       ("briefing_quality", (task["result"] if task else "") or "", int(passed),
+                        "Checagem textual mínima; não é validação de mercado.", storage.now()))
             storage.event(db, gid, "evaluation", "Checagem textual mínima aprovada; NÃO valida mercado." if passed else "Falha na checagem textual mínima.")
             if not passed:
                 db.execute("UPDATE goals SET status='failed',updated_at=? WHERE id=?", (storage.now(), gid))

@@ -44,11 +44,19 @@ class FlowTests(unittest.TestCase):
     def test_policy_and_router(self):
         with self.assertRaises(policy.PolicyDenied):
             policy.require_tool("send_email")
-        self.assertEqual(models.route("low", "low", 1, 0, "qwen")[0], "deterministic")
-        self.assertEqual(models.route("medium", "low", 1, 0, "qwen")[0], "ollama")
-        self.assertEqual(models.route("low", "low", 1, 1, "qwen")[0], "ollama")
-        self.assertEqual(models.route("medium", "high", 1, 0, "qwen")[0], "blocked")
+        self.assertEqual(models.route("low", "low", 256, 0, "qwen")[0], "deterministic")
+        self.assertEqual(models.route("medium", "low", 256, 0, "qwen")[0], "ollama")
+        self.assertEqual(models.route("medium", "low", 256, 1, "qwen")[0], "deterministic")
+        self.assertEqual(models.route("medium", "high", 256, 0, "qwen")[0], "blocked")
         self.assertEqual(models.route("medium", "low", 0, 0, "qwen")[0], "deterministic")
+
+    def test_local_failure_cooldown_expires(self):
+        with storage.connect() as db:
+            db.execute("INSERT INTO model_usage(provider,model,input_tokens,output_tokens,cost_usd,latency_ms,outcome,rationale,created_at) VALUES('ollama','local',0,0,0,8000,'timeout','test',?)", (storage.now(),))
+            self.assertEqual(engine.local_failure_cooldown(db), 1)
+            for _ in range(3):
+                db.execute("INSERT INTO model_usage(provider,model,input_tokens,output_tokens,cost_usd,latency_ms,outcome,rationale,created_at) VALUES('deterministic','template',0,0,0,0,'ok','test',?)", (storage.now(),))
+            self.assertEqual(engine.local_failure_cooldown(db), 0)
 
 
 if __name__ == "__main__":
