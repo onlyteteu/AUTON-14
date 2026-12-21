@@ -1,0 +1,118 @@
+import asyncio
+import hmac
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+from . import engine, storage
+
+
+async def worker():
+    while True:
+        try:
+            await asyncio.to_thread(engine.tick)
+        except Exception:
+            pass  # A etapa permanece no banco e pode ser retomada.
+        await asyncio.sleep(1)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    storage.init()
+    task = asyncio.create_task(worker())
+    yield
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+
+
+app = FastAPI(title="Auton 14", lifespan=lifespan, docs_url=None, redoc_url=None)
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    host = request.url.hostname
+    if host not in ("127.0.0.1", "localhost", "testserver"):
+        return JSONResponse({"error": "Acesso local apenas"}, status_code=403)
+    if request.method not in ("GET", "HEAD"):
+        origin = request.headers.get("origin")
+        if origin and origin not in ("http://127.0.0.1:8765", "http://localhost:8765"):
+            return JSONResponse({"error": "Origem bloqueada"}, status_code=403)
+    if request.url.path == "/" and request.method == "GET":
+        return await call_next(request)
+    storage.init()
+    expected = (storage.DATA / "token").read_text(encoding="utf-8")
+    supplied = request.headers.get("x-auton-token", "")
+    if not hmac.compare_digest(supplied, expected):
+        return JSONResponse({"error": "Token local necessário"}, status_code=401)
+    return await call_next(request)
+
+
+class GoalInput(BaseModel):
+    title: str = Field(min_length=3, max_length=400)
+
+
+class MessageInput(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+
+
+@app.get("/")
+def index():
+    return FileResponse(Path(__file__).parent.parent / "console" / "index.html")
+
+
+@app.get("/api/state")
+def state():
+    with storage.connect() as db:
+        return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY id DESC LIMIT 100") for name in
+                ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages")}
+
+
+@app.post("/api/goals")
+def create_goal(data: GoalInput):
+    try:
+        return {"id": engine.create_goal(data.title)}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/goals/{goal_id}/cancel")
+def cancel(goal_id: int):
+    try:
+        engine.cancel(goal_id)
+        return {"ok": True}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/approvals/{approval_id}/{decision}")
+def decide(approval_id: int, decision: str):
+    if decision not in ("approve", "reject"):
+        raise HTTPException(400, "Decisão inválida")
+    try:
+        engine.decide(approval_id, decision == "approve")
+        return {"ok": True}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/messages")
+def message(data: MessageInput):
+    content = data.content.strip()
+    with storage.connect() as db:
+        db.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("user", content, storage.now()))
+        answer = ("Posso transformar isso em um objetivo de treinamento simulado pelo formulário acima. "
+                  "Nesta versão, a conversa não executa comandos nem pesquisa fora do projeto.")
+        db.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("auton", answer, storage.now()))
+    return {"reply": answer}
+
+
+@app.get("/api/export")
+def export():
+    return storage.export_json()

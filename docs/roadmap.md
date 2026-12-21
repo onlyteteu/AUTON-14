@@ -1,0 +1,9 @@
+# Próximos passos
+
+1. Melhorar avaliação com casos adversos e revisão de qualidade; medir falhas por tipo de tarefa e modelo.
+2. Separar worker do servidor, acrescentar lease, limites de tentativa e registro de exceções.
+3. Adicionar testes de skill candidata com novos exemplos e promoção/rollback manual.
+4. Implementar sandbox de sistema para código não confiável após decisão sobre Docker/WSL; até lá manter bloqueado.
+5. Ampliar conversa com interpretação de intenção e confirmação explícita de execução.
+6. Integrar pesquisa pública somente após política de fontes, consentimento e verificação de evidências.
+7. Criar serviço de inicialização local e backup automatizado com testes de restauração.
