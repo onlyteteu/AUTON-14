@@ -57,6 +57,7 @@ def init():
         INSERT OR IGNORE INTO schema_version VALUES(5);
         INSERT OR IGNORE INTO schema_version VALUES(6);
         INSERT OR IGNORE INTO schema_version VALUES(8);
+        INSERT OR IGNORE INTO schema_version VALUES(9);
         CREATE TABLE IF NOT EXISTS goals(
           id INTEGER PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
           phase TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -170,7 +171,8 @@ def init():
           requested_route TEXT NOT NULL, actual_provider TEXT NOT NULL,
           route_reason TEXT NOT NULL, estimated_input_tokens INTEGER NOT NULL,
           proposal TEXT NOT NULL, status TEXT NOT NULL, result TEXT, feedback TEXT,
-          created_at TEXT NOT NULL, decided_at TEXT, completed_at TEXT
+          created_at TEXT NOT NULL, decided_at TEXT, completed_at TEXT,
+          model TEXT, input_tokens INTEGER, output_tokens INTEGER, latency_ms INTEGER
         );
         INSERT OR IGNORE INTO goal_policies(goal_id,task_type,complexity,risk,local_token_budget,context_summary)
           SELECT id,'hypothesis_brief','low','low',64,substr(title,1,200) FROM goals;
@@ -192,6 +194,10 @@ def init():
         if "mode" in production_columns:
             # Preserva o registro da ponte antiga sem mantê-lo à espera de importação manual.
             db.execute("UPDATE production_runs SET status='paused_unsupported' WHERE mode='codex_manual' AND status='waiting_codex'")
+        agent_columns = {r[1] for r in db.execute("PRAGMA table_info(agent_turns)")}
+        for name in ("model", "input_tokens", "output_tokens", "latency_ms"):
+            if name not in agent_columns:
+                db.execute(f"ALTER TABLE agent_turns ADD COLUMN {name} {'TEXT' if name == 'model' else 'INTEGER'}")
 
 
 def rows(db, sql, args=()):

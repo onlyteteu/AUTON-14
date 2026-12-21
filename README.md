@@ -59,7 +59,9 @@ Cada passagem mostra papel, classe de modelo solicitada, provedor realmente usad
 
 Na seção **Conversa e aprovação**, crie uma conversa opcionalmente vinculada a um objetivo e envie uma tarefa interna de treinamento. O Auton registra uma proposta, a rota desejada, o provedor realmente usado e uma estimativa de tamanho da entrada. Aprove, rejeite ou cancele na própria central. Após aprovação, o worker retoma o trabalho e guarda o resultado; após reinício, retoma apenas turnos locais aprovados e idempotentes. O histórico fica no banco e na exportação.
 
-**O ChatGPT ainda está desconectado.** Tarefas simples usam regra local; tarefas médias/difíceis pediriam ChatGPT Plus, mas usam um provedor fake explicitamente marcado para exercitar o fluxo. Nenhuma resposta fake atesta qualidade de um modelo real. Risco alto e modo real são bloqueados. A estimativa de tokens é apenas comprimento aproximado do texto, não consumo medido nem faturamento. Não há botão de copiar/colar pedidos para outro chat.
+Sem login, tarefas simples usam regra local; tarefas médias/difíceis usam um provedor fake explicitamente marcado. Para usar o plano ChatGPT, clique **Conectar ChatGPT** na central, conclua o consentimento oficial no navegador, volte e clique **Carregar modelos**. Selecione uma tarefa média/difícil, modo **Usar plano ChatGPT** e um modelo do catálogo. Leia a proposta e clique **Aprovar uso do plano** para iniciar a inferência textual. A disponibilidade depende da elegibilidade da conta e do modelo; ainda não foi verificada com uma conta real. Nenhuma resposta fake atesta qualidade real.
+
+O Auton guarda o token OAuth **somente em memória** nesta versão: reiniciar o servidor exige novo login. Em `.auton/` ficam apenas o identificador do host, cliente e conta; o acesso e o refresh token não são gravados. **Esquecer sessão local** limpa o token da memória, mas não confirma revogação remota; o acesso pode continuar válido até expirar. A opção de gerenciar acesso e uso fica nas [configurações do ChatGPT](https://chatgpt.com/#settings/usage). Risco alto é bloqueado. Cancelamento durante inferência descarta o resultado, mas a requisição já iniciada pode consumir o plano até terminar ou atingir o timeout. A estimativa de tokens antes da resposta não é consumo medido. Não há botão de copiar/colar pedidos para outro chat.
 
 ## Dados e backup
 
@@ -79,15 +81,15 @@ O primeiro comando recusa substituir arquivos existentes e verifica a cópia. A 
 
 A integração desejada é **dentro da central**. O caminho oficial, os limites de elegibilidade e a ordem de implementação estão em [Integração com ChatGPT Plus](docs/integracao-chatgpt.md). O fluxo antigo de copiar e importar respostas foi retirado. Nenhum login, token ou chamada à conta ChatGPT foi feito pelo Auton.
 
-- A conversa nova registra proposta, decisão e resultado simulado, mas ainda não interpreta intenções com um modelo real nem executa comandos. A conversa antiga permanece apenas como histórico legado.
+- A conversa registra proposta e decisão. Sem login, produz apenas resultado simulado; com conta elegível, pode solicitar plano textual a um modelo real após aprovação. Não executa comandos. A conversa antiga permanece apenas como histórico legado.
 - A avaliação é textual e básica; a aprovação significa apenas revisão do exercício. A rubrica pode ser enganada e não substitui revisão humana.
 - A skill permanece **candidata**. Não há promoção automática, reutilização comprovada nem fine-tuning.
 - O ensaio de reutilização verifica apenas texto em um segundo cenário fictício. A versão, origem, critérios e resultado ficam no banco; isso ainda não prova utilidade em trabalho real.
-- Sem sandbox de sistema, código gerado, shell, navegação e integrações externas ficam bloqueados. Um `venv` não isola o host.
+- Sem sandbox de sistema, execução de código gerado, shell e navegação por agente ficam bloqueados. A integração textual OAuth não oferece ferramentas ao modelo. Um `venv` não isola o host.
 - A autenticação por token protege a API local; não há acesso remoto, múltiplos usuários ou TLS.
 - O worker funciona enquanto o processo da aplicação está aberto; serviço automático do Windows ainda não foi configurado.
 - A inferência lenta ocorre fora da transação de escrita; cancelamento descarta o resultado tardio. Há apenas um worker e ainda falta controle de concorrência para várias instâncias.
-- A aplicação ainda não chama ChatGPT/Codex. [Sign in with ChatGPT](https://developers.openai.com/siwc/quickstart) pode permitir inferência elegível pelo plano em projeto pessoal local, após autorização e verificação de disponibilidade. Isso não é acesso automático à sessão atual nem uma API paga já ativada.
+- A integração oficial [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) está implementada, mas **não foi autenticada nem exercitada com uma conta real**. Ela usa somente a Responses API com `store=false`, `stream=true`, sem ferramentas. A conta precisa autorizar o uso do plano; os limites são compartilhados com outros apps. Isso não acessa a sessão desta conversa nem ativa faturamento de API por chave.
 - A linha de produção ainda não tem modelo forte conectado nem construtor de software isolado. O guia e a amostra são documentos internos; a qualidade comercial exige pesquisa e validação posteriores.
 
 Veja [arquitetura](docs/architecture.md), [segurança](docs/security.md), [roteiro](docs/roadmap.md) e [diário](docs/progress.md).

@@ -1,6 +1,7 @@
 # Segurança
 
-Na conversa nova, somente `rules` e `fake_capable` são provedores executáveis; ambos produzem texto local fixo e não recebem ferramentas de arquivo, shell ou rede. A rota `chatgpt_plus` é apenas intenção registrada quando o pedido é complexo; `mode=live` retorna erro enquanto não houver autenticação e adaptador revisados. Aprovação na central só libera produção de texto simulado.
+Na conversa, `rules` e `fake_capable` produzem texto local fixo e não recebem ferramentas de arquivo, shell ou rede. A rota real `siwc_responses` fica fechada até login autorizado, carregamento do catálogo da conta, escolha de modelo e aprovação do turno. Risco alto permanece bloqueado.
+O caminho `siwc_responses` usa OAuth iniciado por clique e só permite inferência textual após aprovação. A sessão fica em memória; dados de token não entram em `.auton`, no banco ou na UI. A seleção de modelo é validada pelo catálogo retornado à conta. O callback aceita acesso sem token da API local apenas para receber o código OAuth, mas exige `state` válido, assinatura de ID token, nonce, audiência e escopos. Nunca segue links fornecidos pela entrada de usuário/modelo nem executa ferramentas. O cancelamento durante uma chamada em curso descarta o resultado, mas pode não parar o consumo já iniciado.
 
 - Bind em `127.0.0.1`; middleware também rejeita endereço de cliente fora de loopback, mesmo com cabeçalho Host forjado, e exige token para a API.
 - Token aleatório em `.auton/token`, ignorado pelo Git. A página inicial não contém dados; o navegador envia o token a cada chamada da API. Origem externa é bloqueada em requisições de alteração.

@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import agent, backup, engine, exercises, production, skills, storage
+from . import agent, backup, engine, exercises, production, siwc, skills, storage
 
 
 async def worker():
@@ -49,7 +49,7 @@ async def guard(request: Request, call_next):
         origin = request.headers.get("origin")
         if origin and origin not in ("http://127.0.0.1:8765", "http://localhost:8765"):
             return JSONResponse({"error": "Origem bloqueada"}, status_code=403)
-    if request.url.path == "/" and request.method == "GET":
+    if request.url.path in ("/", "/auth/callback") and request.method == "GET":
         return await call_next(request)
     storage.init()
     expected = (storage.DATA / "token").read_text(encoding="utf-8")
@@ -76,6 +76,7 @@ class AgentMessageInput(BaseModel):
     complexity: Literal["low", "medium", "high"] = "low"
     risk: Literal["low", "medium", "high"] = "low"
     mode: Literal["simulate", "live"] = "simulate"
+    model: str | None = Field(default=None, max_length=100)
 
 
 class AgentDecisionInput(BaseModel):
@@ -120,8 +121,35 @@ def state():
 
 @app.get("/api/agent/status")
 def agent_status():
-    return {"chatgpt": "disconnected", "live_available": False,
-            "simulation_available": True, "authentication_started": False}
+    return {**siwc.status(), "simulation_available": True}
+
+
+@app.post("/api/siwc/start")
+def siwc_start():
+    return {"authorization_url": siwc.start()}
+
+
+@app.get("/auth/callback")
+def siwc_callback(state: str = "", code: str | None = None, client_id: str | None = None, error: str | None = None):
+    try:
+        siwc.finish(state, code, client_id, error)
+        return HTMLResponse("<h1>Auton 14 conectado</h1><p><a href='http://127.0.0.1:8765/'>Voltar à central</a>. Esta aba pode ser fechada.</p>")
+    except Exception:
+        return HTMLResponse("<h1>Autorização não concluída</h1><p>Volte à central e tente novamente.</p>", status_code=400)
+
+
+@app.get("/api/siwc/models")
+def siwc_models():
+    try:
+        return siwc.models()
+    except Exception:
+        raise HTTPException(503, "Modelos indisponíveis; verifique a sessão na central")
+
+
+@app.post("/api/siwc/disconnect")
+def siwc_disconnect():
+    siwc.disconnect()
+    return {"ok": True, "remote_revocation": False}
 
 
 @app.post("/api/agent/conversations")
@@ -135,7 +163,7 @@ def create_agent_conversation(data: AgentConversationInput):
 @app.post("/api/agent/conversations/{conversation_id}/messages")
 def send_agent_message(conversation_id: int, data: AgentMessageInput):
     try:
-        return {"turn_id": agent.send(conversation_id, data.content, data.complexity, data.risk, data.mode)}
+        return {"turn_id": agent.send(conversation_id, data.content, data.complexity, data.risk, data.mode, data.model)}
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
 
