@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import backup, engine, exercises, production, skills, storage
+from . import backup, codex_bridge, engine, exercises, production, skills, storage
 
 
 async def worker():
@@ -93,6 +93,14 @@ class ProductionReviewInput(BaseModel):
     feedback: str = Field(default="", max_length=2000)
 
 
+class ProductionStartInput(BaseModel):
+    mode: Literal["baseline", "codex_manual"] = "baseline"
+
+
+class CodexImportInput(BaseModel):
+    response_json: str = Field(min_length=2, max_length=20000)
+
+
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).parent.parent / "console" / "index.html")
@@ -102,7 +110,7 @@ def index():
 def state():
     with storage.connect() as db:
         return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY {'goal_id' if name == 'goal_policies' else 'run_id' if name == 'production_items' else 'id'} DESC LIMIT 100") for name in
-                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions")}
+                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions", "codex_requests")}
 
 
 @app.post("/api/demands")
@@ -114,9 +122,17 @@ def add_demand(data: DemandInput):
 
 
 @app.post("/api/production")
-def start_production():
+def start_production(data: ProductionStartInput | None = None):
     try:
-        return {"id": production.start()}
+        return {"id": production.start(data.mode if data else "baseline")}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/production/{run_id}/import-codex")
+def import_codex(run_id: int, data: CodexImportInput):
+    try:
+        return codex_bridge.accept(run_id, data.response_json)
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
 

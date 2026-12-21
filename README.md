@@ -55,6 +55,22 @@ Na central, adicione demandas **fictícias** ou **informadas por você**, com de
 
 Cada passagem mostra papel, classe de modelo solicitada, provedor realmente usado, entrada curta, saída e justificativa. **Nesta versão todos esses papéis usam um baseline determinístico.** A classe “capable” no curador registra o modelo desejado, não um modelo já conectado. A seleção mede completude do relato, não demanda real nem potencial de renda. Nenhuma busca pública, envio, código gerado ou transação acontece nesse fluxo.
 
+### Ponte manual com Codex pelo terminal
+
+O botão **Preparar pedido para Codex** cria uma execução `waiting_codex` e um pedido limitado a 20 demandas/12 mil caracteres. Leia o pedido na central antes de enviá-lo: ele contém os detalhes das demandas. O Codex CLI está instalado nesta máquina e oferece `codex exec`, `--sandbox read-only` e `--output-schema` ([documentação oficial](https://developers.openai.com/cookbook/examples/codex/build_code_review_with_codex_sdk)). O Auton **não inicia o Codex nem acessa sua autenticação**.
+
+Para um ensaio manual apenas com demandas fictícias, copie o pedido no painel. Em PowerShell na pasta do projeto:
+
+```powershell
+New-Item -ItemType Directory -Force .auton\codex_stage | Out-Null
+Get-Clipboard | Set-Content -Encoding utf8 .auton\codex_stage\prompt.txt
+$schema = (Resolve-Path .\auton\schemas\curation.schema.json).Path
+$stage = (Resolve-Path .\.auton\codex_stage).Path
+Get-Content -Raw .auton\codex_stage\prompt.txt | codex exec --ignore-user-config --no-subagents --ephemeral --sandbox read-only -C $stage --output-schema $schema --output-last-message "$stage\result.json" -
+```
+
+O comando usa o login/limites que a CLI solicitar ou já possuir e pode enviar o pedido ao provedor. **Não o execute com dados pessoais enquanto o isolamento de leitura do Codex nesta máquina não for validado.** O modo `read-only` limita escrita; não é prova de que arquivos pessoais sejam ilegíveis. Depois, abra `result.json`, revise e cole o JSON em **Importar JSON** na execução correspondente. O Auton valida IDs de todas as demandas e campos obrigatórios, registra a origem como `manual_import_unverified` e passa o guia ao construtor interno. Não executa comandos contidos no JSON.
+
 ## Dados e backup
 
 `GET /api/export` devolve JSON das tabelas com o token no cabeçalho `x-auton-token`. O botão **Criar backup** faz uma cópia consistente do SQLite em `.auton/backups/` e verifica sua integridade. Projetos, entregas e versões de skills estão no banco; o token fica fora da cópia. Não versione `.auton/` nem dados pessoais.
@@ -81,5 +97,6 @@ O primeiro comando recusa substituir arquivos existentes e verifica a cópia. A 
 - A inferência lenta ocorre fora da transação de escrita; cancelamento descarta o resultado tardio. Há apenas um worker e ainda falta controle de concorrência para várias instâncias.
 - A aplicação não chama ChatGPT/Codex. Uma integração futura precisa usar um mecanismo oficialmente suportado e autorizado; [ChatGPT e API têm faturamento separado](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform). Nenhuma credencial ou gasto foi ativado.
 - A linha de produção ainda não tem modelo forte conectado nem construtor de software isolado. O guia e a amostra são documentos internos; a qualidade comercial exige pesquisa e validação posteriores.
+- A ponte Codex é manual. A integração automática exigirá isolamento de leitura comprovado, limites de uso, autorização de conta e testes de custo/qualidade; nenhum deles está ativado pelo botão de preparo.
 
 Veja [arquitetura](docs/architecture.md), [segurança](docs/security.md), [roteiro](docs/roadmap.md) e [diário](docs/progress.md).

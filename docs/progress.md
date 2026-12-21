@@ -53,3 +53,10 @@
 - Nenhum modelo forte está conectado. Não houve pesquisa pública, contato externo ou execução de código gerado.
 - `python -m unittest discover -s tests -q`: 19 testes passaram em 1,044 s.
 - Smoke HTTP real em `127.0.0.1:8765`: duas demandas fictícias inseridas; execução #1 chegou a `waiting_review`, selecionou a demanda #2, gravou guia e amostra e registrou cinco passagens de papel. A revisão ficou pendente para Matheus. Nenhum modelo externo foi chamado.
+
+## 21/12/2026 — ponte manual para Codex
+
+- `codex-cli 0.179.0-alpha.5.1` encontrado no computador; `codex exec --help` confirmou entrada por stdin, `--sandbox read-only`, `--output-schema`, `--no-subagents` e `--ephemeral`. Consulta à documentação oficial confirmou uso não interativo com saída estruturada.
+- Modo `codex_manual` prepara um pedido curto para todas as demandas, espera resultado, valida JSON/IDs/passos/critério/lacunas e retoma a construção interna. Nenhum subprocesso Codex é iniciado pelo Auton; nenhuma credencial foi lida ou usada.
+- `python -m unittest discover -s tests -q`: 20 testes passaram em 1,018 s. O teste novo cobriu pedido, validação de todos os IDs, rejeição de seleção inválida, importação e retomada até revisão.
+- Smoke HTTP real em `127.0.0.1:8765`: execução #2 em modo manual chegou a `waiting_codex`/`codex_wait`; pedido de 921 caracteres ficou `prepared` na central. Nenhum comando Codex foi executado e nenhuma conta foi usada.
