@@ -112,8 +112,12 @@ def decide(approval_id, approve, feedback_note=""):
         if approve:
             db.execute("INSERT INTO memories(goal_id,content,created_at) VALUES(?,?,?)",
                        (gid, "Revisão do exercício simulado aprovada no painel; não constitui validação comercial.", storage.now()))
-            db.execute("INSERT INTO skills(goal_id,name,version,status,procedure) VALUES(?,?,?,?,?)",
-                       (gid, "Preparar briefing de hipótese", "0.1", "candidate", "Criar hipótese simulada; registrar perguntas; avaliar e pedir revisão humana."))
+            procedure = "Criar hipótese simulada; registrar perguntas; avaliar e pedir revisão humana."
+            skill = db.execute("INSERT INTO skills(goal_id,name,version,status,procedure) VALUES(?,?,?,?,?)",
+                               (gid, "Preparar briefing de hipótese", "0.1", "candidate", procedure))
+            db.execute("INSERT INTO skill_versions(skill_id,version,source_goal_id,preconditions,acceptance,procedure,created_at) VALUES(?,?,?,?,?,?,?)",
+                       (skill.lastrowid, "0.1", gid, "Caso fictício; sem dados pessoais ou contato externo",
+                        "Marcar simulação; indicar incerteza; pedir revisão humana", procedure, storage.now()))
 
 
 def cancel(goal_id):

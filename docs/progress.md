@@ -25,3 +25,11 @@
 - Fluxo simulado agora cria projeto, entrega interna e feedback persistidos. Aprovação continua apenas revisão humana do exercício.
 - `python -m unittest discover -s tests -v`: 10 testes passaram.
 - API real em `127.0.0.1:8765`: objetivo de teste #2 chegou a projeto e entrega internos; decisão de **teste** com feedback resultou em `completed`, 1 projeto, 1 entrega e 1 feedback. Essa decisão automatizada de verificação não representa aprovação pessoal de Matheus.
+
+## 21/12/2026 — quarta etapa
+
+- Habilidades candidatas agora têm versão, origem, pré-condições, critérios e procedimento persistidos. Versões antigas recebem metadados iniciais na migração.
+- Ensaio de reutilização aceita outro caso fictício, rejeita o mesmo título de origem, guarda saída e avaliação e nunca altera o status `candidate`.
+- Backup consistente do SQLite com verificação de integridade, API e botão no painel. Restauração em arquivo novo testada; troca do banco ativo permanece manual, com servidor parado.
+- `python -m unittest discover -s tests -v`: 11 testes passaram. A primeira tentativa falhou por conexão SQLite mantida aberta pelo próprio teste no Windows; corrigida antes da execução final.
+- API real após migração: `GET /` 200; skill antiga recebeu versão inicial, ensaio em segundo caso passou e ficou registrado; `POST /api/backup` gerou arquivo verificado em `.auton/backups/`. O painel contém controles de ensaio e backup.

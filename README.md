@@ -45,13 +45,24 @@ O fluxo de objetivo cria uma oportunidade fictícia, um projeto e uma entrega in
 
 ## Dados e backup
 
-`GET /api/export` devolve JSON das tabelas com o token no cabeçalho `x-auton-token`. Também é possível copiar `.auton/` com o servidor parado. O banco usa SQLite/WAL. Não versione o token nem dados pessoais. O documento mestre original permanece na raiz.
+`GET /api/export` devolve JSON das tabelas com o token no cabeçalho `x-auton-token`. O botão **Criar backup** faz uma cópia consistente do SQLite em `.auton/backups/` e verifica sua integridade. Projetos, entregas e versões de skills estão no banco; o token fica fora da cópia. Não versione `.auton/` nem dados pessoais.
+
+Para restaurar, **pare o servidor**. Em um terminal na pasta do projeto, substitua `<arquivo>` pelo nome mostrado no painel:
+
+```powershell
+.\.venv\Scripts\python -c "from auton import backup; print(backup.restore_to('.auton/backups/<arquivo>', '.auton/restaurado.db'))"
+Move-Item .auton\auton.db .auton\auton.anterior.db
+Move-Item .auton\restaurado.db .auton\auton.db
+```
+
+O primeiro comando recusa substituir arquivos existentes e verifica a cópia. A restauração foi testada em arquivo novo; a troca manual do banco ativo deve ser feita com o servidor parado. Preserve `auton.anterior.db` até conferir os dados.
 
 ## Limites atuais
 
 - A conversa guarda histórico e dá orientação, mas não interpreta intenções nem executa comandos.
 - A avaliação é textual e básica; a aprovação significa apenas revisão do exercício. A rubrica pode ser enganada e não substitui revisão humana.
 - A skill permanece **candidata**. Não há promoção automática, reutilização comprovada nem fine-tuning.
+- O ensaio de reutilização verifica apenas texto em um segundo cenário fictício. A versão, origem, critérios e resultado ficam no banco; isso ainda não prova utilidade em trabalho real.
 - Sem sandbox de sistema, código gerado, shell, navegação e integrações externas ficam bloqueados. Um `venv` não isola o host.
 - A autenticação por token protege a API local; não há acesso remoto, múltiplos usuários ou TLS.
 - O worker funciona enquanto o processo da aplicação está aberto; serviço automático do Windows ainda não foi configurado.

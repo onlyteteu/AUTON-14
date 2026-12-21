@@ -42,6 +42,7 @@ def init():
         INSERT OR IGNORE INTO schema_version VALUES(1);
         INSERT OR IGNORE INTO schema_version VALUES(2);
         INSERT OR IGNORE INTO schema_version VALUES(3);
+        INSERT OR IGNORE INTO schema_version VALUES(4);
         CREATE TABLE IF NOT EXISTS goals(
           id INTEGER PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL,
           phase TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -101,6 +102,23 @@ def init():
           id INTEGER PRIMARY KEY, goal_id INTEGER NOT NULL REFERENCES goals(id),
           approved INTEGER NOT NULL, note TEXT NOT NULL, created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS skill_versions(
+          id INTEGER PRIMARY KEY, skill_id INTEGER NOT NULL REFERENCES skills(id),
+          version TEXT NOT NULL, source_goal_id INTEGER NOT NULL REFERENCES goals(id),
+          preconditions TEXT NOT NULL, acceptance TEXT NOT NULL,
+          procedure TEXT NOT NULL, created_at TEXT NOT NULL,
+          UNIQUE(skill_id,version)
+        );
+        CREATE TABLE IF NOT EXISTS skill_runs(
+          id INTEGER PRIMARY KEY, skill_version_id INTEGER NOT NULL REFERENCES skill_versions(id),
+          case_title TEXT NOT NULL, output TEXT NOT NULL,
+          passed INTEGER NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        INSERT OR IGNORE INTO skill_versions(skill_id,version,source_goal_id,preconditions,acceptance,procedure,created_at)
+          SELECT s.id,s.version,s.goal_id,
+          'Caso fictício; sem dados pessoais ou contato externo',
+          'Marcar simulação; indicar incerteza; pedir revisão humana',
+          s.procedure,datetime('now') FROM skills s;
         """)
 
 
@@ -115,5 +133,5 @@ def event(db, goal_id, kind, detail):
 
 def export_json():
     with connect() as db:
-        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback")
+        names = ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs")
         return {name: rows(db, f"SELECT * FROM {name}") for name in names}

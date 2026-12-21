@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import engine, exercises, storage
+from . import backup, engine, exercises, skills, storage
 
 
 async def worker():
@@ -70,6 +70,10 @@ class DecisionInput(BaseModel):
     feedback: str = Field(default="", max_length=2000)
 
 
+class RehearsalInput(BaseModel):
+    case_title: str = Field(min_length=3, max_length=200)
+
+
 @app.get("/")
 def index():
     return FileResponse(Path(__file__).parent.parent / "console" / "index.html")
@@ -79,7 +83,15 @@ def index():
 def state():
     with storage.connect() as db:
         return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY id DESC LIMIT 100") for name in
-                ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback")}
+                ("goals", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs")}
+
+
+@app.post("/api/skills/{skill_id}/rehearse")
+def rehearse(skill_id: int, data: RehearsalInput):
+    try:
+        return skills.rehearse(skill_id, data.case_title)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @app.get("/api/exercises")
@@ -146,3 +158,9 @@ def message(data: MessageInput):
 @app.get("/api/export")
 def export():
     return storage.export_json()
+
+
+@app.post("/api/backup")
+def create_backup():
+    path = backup.create_backup()
+    return {"file": path.name, "verified": True, "location": ".auton/backups"}
