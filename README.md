@@ -55,6 +55,12 @@ Na central, adicione demandas **fictícias** ou **informadas por você**, com de
 
 Cada passagem mostra papel, classe de modelo solicitada, provedor realmente usado, entrada curta, saída e justificativa. **Nesta versão todos esses papéis usam um baseline determinístico.** A classe “capable” no curador registra o modelo desejado, não um modelo já conectado. A seleção mede completude do relato, não demanda real nem potencial de renda. Nenhuma busca pública, envio, código gerado ou transação acontece nesse fluxo.
 
+## Conversa e aprovação na central
+
+Na seção **Conversa e aprovação**, crie uma conversa opcionalmente vinculada a um objetivo e envie uma tarefa interna de treinamento. O Auton registra uma proposta, a rota desejada, o provedor realmente usado e uma estimativa de tamanho da entrada. Aprove, rejeite ou cancele na própria central. Após aprovação, o worker retoma o trabalho e guarda o resultado; após reinício, retoma apenas turnos locais aprovados e idempotentes. O histórico fica no banco e na exportação.
+
+**O ChatGPT ainda está desconectado.** Tarefas simples usam regra local; tarefas médias/difíceis pediriam ChatGPT Plus, mas usam um provedor fake explicitamente marcado para exercitar o fluxo. Nenhuma resposta fake atesta qualidade de um modelo real. Risco alto e modo real são bloqueados. A estimativa de tokens é apenas comprimento aproximado do texto, não consumo medido nem faturamento. Não há botão de copiar/colar pedidos para outro chat.
+
 ## Dados e backup
 
 `GET /api/export` devolve JSON das tabelas com o token no cabeçalho `x-auton-token`. O botão **Criar backup** faz uma cópia consistente do SQLite em `.auton/backups/` e verifica sua integridade. Projetos, entregas e versões de skills estão no banco; o token fica fora da cópia. Não versione `.auton/` nem dados pessoais.
@@ -73,7 +79,7 @@ O primeiro comando recusa substituir arquivos existentes e verifica a cópia. A 
 
 A integração desejada é **dentro da central**. O caminho oficial, os limites de elegibilidade e a ordem de implementação estão em [Integração com ChatGPT Plus](docs/integracao-chatgpt.md). O fluxo antigo de copiar e importar respostas foi retirado. Nenhum login, token ou chamada à conta ChatGPT foi feito pelo Auton.
 
-- A conversa guarda histórico e dá orientação, mas não interpreta intenções nem executa comandos.
+- A conversa nova registra proposta, decisão e resultado simulado, mas ainda não interpreta intenções com um modelo real nem executa comandos. A conversa antiga permanece apenas como histórico legado.
 - A avaliação é textual e básica; a aprovação significa apenas revisão do exercício. A rubrica pode ser enganada e não substitui revisão humana.
 - A skill permanece **candidata**. Não há promoção automática, reutilização comprovada nem fine-tuning.
 - O ensaio de reutilização verifica apenas texto em um segundo cenário fictício. A versão, origem, critérios e resultado ficam no banco; isso ainda não prova utilidade em trabalho real.

@@ -60,3 +60,12 @@
 - Verificadas as documentações oficiais de Sign in with ChatGPT, Codex app-server e Codex SDK. O fluxo alvo é autenticação autorizada e trabalho dentro da central. Elegibilidade real da conta e isolamento do Codex com ferramentas ainda não foram verificados; não houve login, leitura de token ChatGPT ou chamada ao provedor. Ver `docs/integracao-chatgpt.md`.
 - `.venv\Scripts\python -m unittest discover -s tests -q`: **20 testes passaram** em 0,985 s, incluindo preservação e pausa de execução legada.
 - Servidor reiniciado somente em `127.0.0.1:8765`. Smoke HTTP real: página 200, botão manual ausente, 2 execuções no banco (1 legada pausada), API sem token 401. Nenhuma execução externa foi iniciada.
+
+## 21/12/2026 — conversa aprovada dentro da central
+
+- Criadas conversas vinculáveis a objetivos e turnos persistentes em SQLite. Cada turno guarda mensagem, complexidade, risco, rota desejada e usada, motivo, proposta, decisão, resultado e estimativa aproximada de tamanho da entrada.
+- `TextProvider` separa planejamento e conclusão. Regra local atende pedidos simples; provedor fake explicitamente rotulado exercita pedidos médios/difíceis. O modo real e risco alto são bloqueados. Nenhuma chamada ChatGPT, login, leitura de credenciais, ferramenta externa ou execução de código gerado ocorreu.
+- A central permite enviar mensagem, aprovar/rejeitar/cancelar proposta e acompanhar o resultado após o worker retomar. Turno local interrompido pode ser retomado após reinício. Histórico incluído na exportação.
+- `.venv\Scripts\python -m unittest discover -s tests -q`: **23 testes passaram** na execução final em 1,211 s. Novos testes cobrem vínculo com objetivo, rota desejada versus real, autenticação, bloqueio de modo real/risco alto, rejeição, cancelamento, aprovação, conclusão e recuperação.
+- `node` analisou o script da central: `JS OK`. Smoke HTTP em `127.0.0.1:8765`: página 200 e seção de conversa presente; mensagem simulada criou proposta `waiting_approval`, decisão mudou para `approved`, worker concluiu como `fake_capable`; endpoint sem token retornou 401. Nenhum provedor real foi usado.
+- Após a limpeza da rota antiga `/api/messages`, servidor reiniciado em loopback: página 200, status `chatgpt=disconnected` e `live_available=false`, 1 turno simulado persistido e rota antiga retornando 404.

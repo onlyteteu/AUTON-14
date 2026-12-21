@@ -1,6 +1,6 @@
 # Próximos passos
 
-0. Integrar conversa e curadoria forte **dentro da central** pela via oficial Sign in with ChatGPT, após verificar elegibilidade com autorização explícita do proprietário. Primeiro implementar e testar fluxo com provedor simulado, sem ler credenciais; depois ensaio real pequeno e medido. Ver [diagnóstico](integracao-chatgpt.md). Para o construtor Codex com ferramentas, exigir isolamento de leitura/execução antes da ativação.
+0. Conectar a conversa já testada ao Sign in with ChatGPT **dentro da central**, após verificar elegibilidade com autorização explícita do proprietário. O fluxo persistente e o provedor fake já estão implementados; falta o adaptador oficial, o login e um ensaio real pequeno e medido. Ver [diagnóstico](integracao-chatgpt.md). Para o construtor Codex com ferramentas, exigir isolamento de leitura/execução antes da ativação.
 
 1. Melhorar avaliação com casos adversos e revisão de qualidade; medir falhas por tipo de tarefa e modelo.
    - Já existem quatro casos e uma rubrica textual; próximo passo é usar julgamentos humanos e exemplos adversos mais variados.

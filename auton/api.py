@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import backup, engine, exercises, production, skills, storage
+from . import agent, backup, engine, exercises, production, skills, storage
 
 
 async def worker():
@@ -17,6 +17,7 @@ async def worker():
         try:
             await asyncio.to_thread(engine.tick)
             await asyncio.to_thread(production.tick)
+            await asyncio.to_thread(agent.tick)
         except Exception:
             pass  # A etapa permanece no banco e pode ser retomada.
         await asyncio.sleep(1)
@@ -25,6 +26,7 @@ async def worker():
 @asynccontextmanager
 async def lifespan(app):
     storage.init()
+    agent.recover()
     task = asyncio.create_task(worker())
     yield
     task.cancel()
@@ -65,8 +67,19 @@ class GoalInput(BaseModel):
     local_token_budget: int = Field(default=64, ge=0, le=64)
 
 
-class MessageInput(BaseModel):
+class AgentConversationInput(BaseModel):
+    goal_id: int | None = None
+
+
+class AgentMessageInput(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
+    complexity: Literal["low", "medium", "high"] = "low"
+    risk: Literal["low", "medium", "high"] = "low"
+    mode: Literal["simulate", "live"] = "simulate"
+
+
+class AgentDecisionInput(BaseModel):
+    feedback: str = Field(default="", max_length=2000)
 
 
 class EvaluationInput(BaseModel):
@@ -102,7 +115,37 @@ def index():
 def state():
     with storage.connect() as db:
         return {name: storage.rows(db, f"SELECT * FROM {name} ORDER BY {'goal_id' if name == 'goal_policies' else 'run_id' if name == 'production_items' else 'id'} DESC LIMIT 100") for name in
-                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions")}
+                ("goals", "goal_policies", "opportunities", "tasks", "events", "approvals", "memories", "skills", "model_usage", "messages", "exercise_evaluations", "projects", "deliverables", "feedback", "skill_versions", "skill_runs", "demands", "production_runs", "production_items", "role_handoffs", "production_decisions", "agent_conversations", "agent_turns")}
+
+
+@app.get("/api/agent/status")
+def agent_status():
+    return {"chatgpt": "disconnected", "live_available": False,
+            "simulation_available": True, "authentication_started": False}
+
+
+@app.post("/api/agent/conversations")
+def create_agent_conversation(data: AgentConversationInput):
+    try:
+        return {"id": agent.create_conversation(data.goal_id)}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/agent/conversations/{conversation_id}/messages")
+def send_agent_message(conversation_id: int, data: AgentMessageInput):
+    try:
+        return {"turn_id": agent.send(conversation_id, data.content, data.complexity, data.risk, data.mode)}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@app.post("/api/agent/turns/{turn_id}/{decision}")
+def decide_agent_turn(turn_id: int, decision: str, data: AgentDecisionInput | None = None):
+    try:
+        return {"status": agent.decide(turn_id, decision, data.feedback if data else "")}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @app.post("/api/demands")
@@ -186,17 +229,6 @@ def decide(approval_id: int, decision: str, data: DecisionInput | None = None):
         return {"ok": True}
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
-
-
-@app.post("/api/messages")
-def message(data: MessageInput):
-    content = data.content.strip()
-    with storage.connect() as db:
-        db.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("user", content, storage.now()))
-        answer = ("Posso transformar isso em um objetivo de treinamento simulado pelo formulário acima. "
-                  "Nesta versão, a conversa não executa comandos nem pesquisa fora do projeto.")
-        db.execute("INSERT INTO messages(role,content,created_at) VALUES(?,?,?)", ("auton", answer, storage.now()))
-    return {"reply": answer}
 
 
 @app.get("/api/export")
