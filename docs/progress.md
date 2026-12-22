@@ -97,3 +97,19 @@
 
 - Edge com Playwright em servidor isolado na porta 8766, com banco de teste. Capturas de cinco abas em 1440×900 e 390×844 mostraram navegação funcional e nenhuma rolagem horizontal da página. A navegação móvel cortava abas e o contador exibia plural incorreto. Corrigidos ambos e o espaçamento dos formulários móveis.
 - As capturas cobriram estado desconectado e fila vazia. Nenhum login, inferência ou aprovação foi acionado. 35 testes passaram. O servidor principal permaneceu intacto.
+
+## Verificação final da sessão e central
+
+Servidor iniciado em 127.0.0.1:8765 conforme README. HTTP 200, status disconnected, live_available=false, credentials_persisted=false, authentication_started=false. Sem login, inferência ou decisões. Não houve sessão real para testar catálogo ou reinício autenticado.
+
+DPAPI real validada entre dois processos distintos com credenciais sintéticas em diretório temporário dentro do projeto. Restauração e flags de persistência passaram. 11 testes de SIWC/API passaram. A central oferece Conversa → Conectar ChatGPT; o consentimento real permanece a cargo do usuário.
+
+## Ensaio de passagem Plus → Qwen
+
+A linha anterior usava apenas regras em todos os papéis. Foi criado um ensaio separado em Treinamento. Após conectar e carregar o catálogo em Conversa, selecione o planejador e proponha o ensaio. Autorize o turno específico em Aprovações. O worker valida referências e incerteza do plano concluído e chama o Qwen local com contexto completo e compacto. Cada cenário inclui o custo em tokens do mesmo plano; o total efetivo conta o plano uma vez. A execução não gera código nem ferramentas. Se o plano falhar, não há repetição automática. O Qwen precisa estar disponível em localhost. Resultados estruturais exigem revisão humana.
+
+Ensaio real local com plano sintético: contexto completo 193 entrada + 60 saída = 253 tokens, compacto 89 + 60 = 149. Total efetivo 402 tokens, redução observada de 41,1% no cenário compacto. Ambos passaram na checagem estrutural. Latências 937 ms e 16.312 ms. Uma única amostra não comprova ganho geral nem qualidade comercial. Nenhuma chamada Plus foi feita. O teste Plus → Qwen usa provedores simulados.
+
+40 testes passaram. Smoke isolado confirmou API autenticada, UI HTTP 200 e persistência do ensaio simulado. Plus desconectado, sem turnos ou produção em andamento na verificação.
+
+Revisão final do ensaio — removido o planejador local que recebia a resposta pronta. Validador único rejeita referências malformadas, passos inválidos e ausência de incerteza sobre preço e comprador. Falhas de JSON preservam contagens reportadas pelo Ollama. Testes usam agent.decide e agent.tick com inferência falsa e verificam cancelamento. HTTP 200 na central em 8765 confirmou seletor, botão, vínculo ao catálogo e rota autenticada. O ensaio real Plus permanece pendente de autorização. As medidas locais anteriores foram feitas antes do endurecimento da rubrica; não foram repetidas.

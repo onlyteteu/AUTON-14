@@ -101,3 +101,7 @@ A integração ocorre **dentro da central**. O caminho oficial e os limites est�
 - A linha de produção ainda não tem modelo forte conectado nem construtor de software isolado. O guia e a amostra são documentos internos; a qualidade comercial exige pesquisa e validação posteriores.
 
 Veja [arquitetura](docs/architecture.md), [segurança](docs/security.md), [roteiro](docs/roadmap.md) e [diário](docs/progress.md).
+
+## Ensaio de passagem de contexto
+
+Em **Treinamento → Ensaio de passagem de contexto**, use a simulação ou teste o executor Qwen com plano sintético. Para o fluxo Plus → Qwen, conecte e carregue o catálogo em **Conversa**, escolha o planejador no ensaio e proponha. Autorize somente o turno desejado em **Aprovações**. O histórico mostra as duas variantes, tokens reportados e limites da comparação. O Qwen deve estar disponível em 127.0.0.1:11434. A comparação é experimental e a qualidade estrutural não substitui revisão humana.

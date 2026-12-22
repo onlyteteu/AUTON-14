@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import agent, backup, benchmarks, engine, exercises, production, siwc, skills, storage
+from . import agent, backup, benchmarks, engine, exercises, handoff_lab, production, siwc, skills, storage
 
 
 async def worker():
@@ -18,6 +18,7 @@ async def worker():
             await asyncio.to_thread(engine.tick)
             await asyncio.to_thread(production.tick)
             await asyncio.to_thread(agent.tick)
+            await asyncio.to_thread(handoff_lab.tick)
             await asyncio.to_thread(benchmarks.tick)
         except Exception:
             pass  # A etapa permanece no banco e pode ser retomada.
@@ -39,6 +40,36 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Auton 14", lifespan=lifespan, docs_url=None, redoc_url=None)
+
+
+class HandoffInput(BaseModel):
+    mode: Literal["fake", "local"] = "fake"
+    risk: Literal["low", "high"] = "low"
+
+
+class HandoffProposal(BaseModel):
+    model: str = Field(min_length=1, max_length=100)
+
+
+@app.post("/api/handoff-lab/propose")
+def handoff_propose(data: HandoffProposal):
+    try:
+        return {"turn_id": handoff_lab.propose(data.model)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.get("/api/handoff-lab")
+def handoff_history():
+    return handoff_lab.history()
+
+
+@app.post("/api/handoff-lab")
+def handoff_run(data: HandoffInput):
+    try:
+        return handoff_lab.run(data.mode, data.risk)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.middleware("http")
