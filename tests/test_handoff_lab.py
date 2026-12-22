@@ -74,3 +74,17 @@ class HandoffTests(unittest.TestCase):
             result, usage = lab.execute_model(lab.fake_plan(lab.FACTS), None)
         self.assertIsNone(result)
         self.assertEqual((usage['input'], usage['output'], usage['status']), (12,64,'invalid_json'))
+
+    def test_factual_rubric(self):
+        plan = lab.fake_plan(lab.FACTS)
+        self.assertTrue(lab.check(plan))
+        for steps, uncertainty in [(['Conferir 120 fichas', 'Registrar revisão'], plan['uncertainty']),
+                                  (plan['steps'], 'Preço validado e comprador não validado'),
+                                  (plan['steps'], 'Não há dúvidas: preço e comprador validados'),
+                                  (['Não conferir 12 fichas', 'Registrar revisão'], plan['uncertainty']),
+                                  (['Conferir 12 fichas'], plan['uncertainty'])]:
+            self.assertFalse(lab.check(dict(plan, steps=steps, uncertainty=uncertainty)))
+        self.assertTrue(lab.check(dict(plan, steps=['Verificar 12 fichas', 'Registrar revisão'],
+                                       uncertainty='Comprador e preço não validados')))
+        self.assertTrue(lab.check(dict(plan, uncertainty='Não há preço nem comprador validado')))
+        self.assertFalse(lab.check(dict(plan, uncertainty='Preço e comprador não validados, mas comprador confirmado')))

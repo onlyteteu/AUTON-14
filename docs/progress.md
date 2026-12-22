@@ -113,3 +113,11 @@ Ensaio real local com plano sintético: contexto completo 193 entrada + 60 saíd
 40 testes passaram. Smoke isolado confirmou API autenticada, UI HTTP 200 e persistência do ensaio simulado. Plus desconectado, sem turnos ou produção em andamento na verificação.
 
 Revisão final do ensaio — removido o planejador local que recebia a resposta pronta. Validador único rejeita referências malformadas, passos inválidos e ausência de incerteza sobre preço e comprador. Falhas de JSON preservam contagens reportadas pelo Ollama. Testes usam agent.decide e agent.tick com inferência falsa e verificam cancelamento. HTTP 200 na central em 8765 confirmou seletor, botão, vínculo ao catálogo e rota autenticada. O ensaio real Plus permanece pendente de autorização. As medidas locais anteriores foram feitas antes do endurecimento da rubrica; não foram repetidas.
+
+## Revisão do avaliador Plus → Qwen
+
+A rubrica textual verifica referências, 12 fichas, revisão interna, escopo e ausência de preço ou comprador validados. Aceita as formulações “não há preço nem comprador validado” e “preço e comprador não validados”. Rejeita contradições explícitas conhecidas. É uma checagem conservadora deste cenário, sujeita a falsos positivos e negativos. A utilidade continua exigindo revisão humana.
+
+A central atualiza o histórico ao abrir Treinamento e a cada 10 segundos nessa aba. Mostra motivos por critério, contagens disponíveis inclusive de tentativas inválidas e separação entre tokens locais e Plus. A economia só é calculada quando as duas saídas passam e as contagens estão completas.
+
+43 testes passaram. JavaScript validado com node --check. HTTP 200 em 8765 confirmou a interface atualizada. Status sanitizado após reinício mostrou Plus desconectado, sem sessão persistida nem login iniciado. Nenhuma aprovação ou inferência Plus foi acionada. Nenhum novo ensaio local foi necessário.
