@@ -1,4 +1,4 @@
-from . import models, policy, storage
+from . import models, policy, storage, training_policy
 
 
 def local_failure_cooldown(db):
@@ -117,6 +117,8 @@ def tick(goal_id=None):
             storage.event(db, gid, "deliverable", "Briefing interno criado como entrega simulada; nenhum envio externo.")
             next_phase = "approval"
         elif phase == "approval":
+            if training_policy.finish_if_safe(db, gid):
+                return True
             db.execute("INSERT INTO approvals(goal_id,action,detail,status) VALUES(?,?,?,?)",
                        (gid, "review_training", "Revisar exercício simulado. Não autoriza contato externo.", "pending"))
             storage.event(db, gid, "approval", "Aguardando revisão humana do exercício.")

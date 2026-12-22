@@ -105,3 +105,9 @@ Veja [arquitetura](docs/architecture.md), [segurança](docs/security.md), [rotei
 ## Ensaio de passagem de contexto
 
 Em **Treinamento → Ensaio de passagem de contexto**, use a simulação ou teste o executor Qwen com plano sintético. Para o fluxo Plus → Qwen, conecte e carregue o catálogo em **Conversa**, escolha o planejador no ensaio e proponha. Autorize somente o turno desejado em **Aprovações**. O histórico mostra as duas variantes, tokens reportados e limites da comparação. O Qwen deve estar disponível em 127.0.0.1:11434. A comparação é experimental e a qualidade estrutural não substitui revisão humana.
+
+## Aprovações de treinamento
+
+Treinos internos simples com resultado determinístico verificado podem concluir automaticamente sem criar habilidades. Em **Treinamento**, desmarque a preferência para voltar ao modo manual. Revisões antigas de exercícios fictícios ficam em **Aprovações → Revisões opcionais de treino**. Risco, uso Plus e ações sensíveis continuam exigindo decisão específica.
+
+O ensaio real de 22/12 teve falha de escopo na saída local completa. As contagens e tentativas constam no diário; a economia de qualidade equivalente permanece não comprovada.

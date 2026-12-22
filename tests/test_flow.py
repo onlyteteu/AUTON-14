@@ -16,6 +16,8 @@ class FlowTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_simulated_flow_and_review(self):
+        from auton import training_policy
+        training_policy.set_enabled(False)
         gid = engine.create_goal("Treinar avaliação de hipótese de serviço")
         for _ in range(8):
             self.assertTrue(engine.tick(gid))
@@ -35,6 +37,19 @@ class FlowTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT cost_usd FROM model_usage WHERE goal_id=?", (gid,)).fetchone()[0], 0)
             self.assertIn("confirmar demanda", db.execute("SELECT note FROM feedback WHERE goal_id=?", (gid,)).fetchone()[0])
             self.assertEqual(db.execute("SELECT status FROM projects WHERE goal_id=?", (gid,)).fetchone()[0], "reviewed")
+
+    def test_safe_training_auto_without_skill_and_manual_switch(self):
+        from auton import training_policy
+        gid = engine.create_goal('Treino fictício seguro')
+        for _ in range(8):
+            engine.tick(gid)
+        with storage.connect() as db:
+            self.assertEqual(db.execute('SELECT status FROM goals WHERE id=?', (gid,)).fetchone()[0], 'completed_auto')
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM skills WHERE goal_id=?', (gid,)).fetchone()[0], 0)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM approvals WHERE goal_id=?', (gid,)).fetchone()[0], 0)
+        training_policy.set_enabled(False)
+        with storage.connect() as db:
+            self.assertFalse(training_policy.enabled(db))
 
     def test_cancel_and_restart(self):
         gid = engine.create_goal("Treinar retomada")

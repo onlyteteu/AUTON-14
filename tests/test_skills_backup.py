@@ -17,6 +17,8 @@ class SkillBackupTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_candidate_reuse_different_case_and_backup_restore(self):
+        from auton import training_policy
+        training_policy.set_enabled(False)
         title = "Treinar hipótese fictícia de atendimento"
         gid = engine.create_goal(title)
         for _ in range(8):

@@ -121,3 +121,15 @@ A rubrica textual verifica referências, 12 fichas, revisão interna, escopo e a
 A central atualiza o histórico ao abrir Treinamento e a cada 10 segundos nessa aba. Mostra motivos por critério, contagens disponíveis inclusive de tentativas inválidas e separação entre tokens locais e Plus. A economia só é calculada quando as duas saídas passam e as contagens estão completas.
 
 43 testes passaram. JavaScript validado com node --check. HTTP 200 em 8765 confirmou a interface atualizada. Status sanitizado após reinício mostrou Plus desconectado, sem sessão persistida nem login iniciado. Nenhuma aprovação ou inferência Plus foi acionada. Nenhum novo ensaio local foi necessário.
+
+## Comparativo real autorizado e revisão de treino
+
+Em 22/12, o planejador GPT-6-Luna usou 187 tokens de entrada e 173 de saída, 4.015 ms. O controle Plus com plano e notas usou 233 + 147 tokens, 4.217 ms. Ambos são turnos aprovados especificamente por Matheus nesta conversa. Nenhuma outra chamada Plus foi feita.
+
+Qwen com saída original atingiu o teto de 64 tokens nas duas variantes. Completo 216 + 64, 3.953 ms; compacto 112 + 64, 921 ms. JSON truncado. Na tentativa local com ações curtas, completo 230 + 43, 781 ms; compacto 126 + 35, 500 ms. A saída completa acrescentou “Validar preço do produto”, fora do escopo. A compacta e o controle preservaram fatos na rubrica, mas produziram instruções genéricas, sem comprovar utilidade da entrega. Não há economia validada entre entregas equivalentes.
+
+Total efetivo do experimento 740 tokens Plus e 890 locais, somando 1.630. O plano foi contado uma vez. Para cenários hipotéticos sem tentativas anteriores, controle com plano 740 tokens Plus, compacto com plano 360 Plus + 161 locais. Essas contagens não estabelecem qualidade equivalente nem cobrança monetária.
+
+A política de treino automático só conclui objetivos de risco e complexidade baixos com saída determinística exatamente correspondente ao briefing simulado e uso sem falha. Não cria habilidade ou aprovação humana. A preferência reversível fica em Treinamento. Revisões antigas de exercícios e amostras fictícias ficam opcionais, preservadas; risco e uso Plus continuam na fila principal.
+
+Após reinício controlado, a sessão Plus persistida foi recuperada. Smoke Edge confirmou duas revisões opcionais e uma decisão principal, preferência ativa e histórico visível. 44 testes passaram. Nenhuma pendência antiga foi decidida.

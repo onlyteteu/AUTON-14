@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import agent, backup, benchmarks, engine, exercises, handoff_lab, production, siwc, skills, storage
+from . import agent, backup, benchmarks, engine, exercises, handoff_lab, production, siwc, skills, storage, training_policy
 
 
 async def worker():
@@ -40,6 +40,22 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Auton 14", lifespan=lifespan, docs_url=None, redoc_url=None)
+
+
+class TrainingPreference(BaseModel):
+    automatic: bool
+
+
+@app.get('/api/training-preference')
+def training_preference():
+    with storage.connect() as db:
+        return {'automatic': training_policy.enabled(db)}
+
+
+@app.post('/api/training-preference')
+def update_training_preference(data: TrainingPreference):
+    training_policy.set_enabled(data.automatic)
+    return {'automatic': data.automatic}
 
 
 class HandoffInput(BaseModel):
